@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6.0 — released (2026-11-02)
+
+- Refreshes the desktop action bar and limits the desktop workflow to IFC while DWG/DXF room detection is refined; the DWG/DXF backend remains in the codebase.
+- Adds local DWG conversion through AutoCAD Core Console and direct DXF input.
+- Adds a one-storey native `.evo` workflow embedding the original DWG/DXF, detected room contours, a contour-based exterior shell, and floor slab; verifies successful projects after save/reload.
+- Probes each source drawing in DIALux before extracting CAD geometry and aligns generated contours and previews to the scale DIALux actually applies; excludes identifiable nested ceiling/nonarchitectural layers from plan linework.
+- Offsets generated DWG/DXF contours by the source model-space lower-left extents to match DIALux's normalized CAD drawing origin; retains the original geometry grid phase so alignment does not alter room detection.
+- Sets a DIALux IFC Bridge icon on the Windows taskbar while preserving the existing small window icon and in-app logo; brands the installer and displays the author as "Eng. Yosif Khalifa".
+- Corrects native CAD import completion handling: DIALux `StartImport` is synchronous and reports success through its return value; it does not raise the declared finish event.
+- Compensates the generated building height for its 0.2 m floor slab so the configured 3.0 m room height survives native save/reload.
+- Adds configurable source units, room height, and minimum room area; reports when selected units disagree with the drawing header.
+- Snaps CAD linework to a 1 mm grid before polygonizing, lowers default room filters to 0.5 m²/0.5 m, and builds the exterior contour from wall lines or selected plan linework when no wall layer exists. The Police reference now produces 78 ground-floor and 73 first-floor candidate rooms; the detected exterior outlines are within 3% of the saved 1,562 m² reference area.
+- Adds `ezdxf` to the runtime and packaged application dependencies.
+- Preserves IFC face color/transparency and strengthens native geometry save/reload verification.
+- Earlier ARCH archive readback found 86 draft rooms, but visual inspection showed they were mis-scaled and unrelated to the source plan; that count is not considered successful validation. Scale calibration measures 0.1 for the supplied ARCH DWG. The revised detector currently finds only two room candidates, so complete automatic room reconstruction for this file remains unresolved.
+- DWG room contours and the exterior outline are estimates requiring review; interior walls, doors, windows, and multiple storeys are not reconstructed.
+
 ## 2.5.0 — released
 
 - Establishes explicit v2.5 versioning across the application and exports.

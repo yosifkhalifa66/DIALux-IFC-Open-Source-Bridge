@@ -25,19 +25,29 @@ MAX_STF_LABEL_LENGTH = 32
 
 
 class DialuxStfExporter:
-    """Converts represented IFC rooms into an STF import and provenance sidecar."""
+    """Extract IFC rooms or serialize validated external room contours to STF."""
 
     def __init__(
         self,
-        inspector: IfcModelInspector,
+        inspector: IfcModelInspector | None,
         *,
         workplane_m: float = 0.85,
         maintenance_factor: float = 0.8,
         ceiling_reflectance: float = 0.7,
         wall_reflectance: float = 0.5,
         floor_reflectance: float = 0.2,
+        project_name: str | None = None,
+        source_file: str | None = None,
+        source_format: str = "IFC",
+        source_unit: str | None = None,
+        source_unit_to_meters: float | None = None,
     ) -> None:
         self.inspector = inspector
+        self.project_name = project_name
+        self.source_file = source_file
+        self.source_format = source_format
+        self.source_unit = source_unit
+        self.source_unit_to_meters = source_unit_to_meters
         self.room_settings = {
             "workplane_m": workplane_m,
             "maintenance_factor": maintenance_factor,
@@ -57,7 +67,7 @@ class DialuxStfExporter:
         progress_callback: ProgressCallback | None = None,
         cancel_event: threading.Event | None = None,
     ) -> dict[str, Any]:
-        if self.inspector.ifc_file is None:
+        if self.inspector is None or self.inspector.ifc_file is None:
             raise RuntimeError("Load an IFC model before creating DIALux rooms.")
         if not output_stf_path.lower().endswith(".stf"):
             raise ValueError("Choose an .stf output file.")
@@ -87,7 +97,7 @@ class DialuxStfExporter:
         cancel_event: threading.Event | None = None,
     ) -> list[dict[str, Any]]:
         """Return validated IFC room contours in source coordinates, without writing files."""
-        if self.inspector.ifc_file is None:
+        if self.inspector is None or self.inspector.ifc_file is None:
             raise RuntimeError("Load an IFC model before extracting DIALux rooms.")
         selected_spaces = self._selected_spaces(selected_storeys)
         room_records = self._extract_room_records(selected_spaces, progress_callback, cancel_event)
@@ -99,6 +109,7 @@ class DialuxStfExporter:
         output_stf_path: str,
         room_records: list[dict[str, Any]],
         *,
+        metadata_path: str | None = None,
         selected_storeys: list[str] | None = None,
         coordinate_transform: CoordinateTransform | None = None,
         geometry_origin_m: tuple[float, float, float] | None = None,
@@ -115,6 +126,8 @@ class DialuxStfExporter:
             if storey_filter is None or room["source_storey"] in storey_filter
         ]
         if not selected_records:
+            if self.source_format.casefold() in {"dwg", "dxf"}:
+                raise ValueError("The CAD drawing contains no usable room contours.")
             raise ValueError("The IFC contains no IfcSpace rooms in the selected storeys.")
         selected_storey_names = sorted({room["source_storey"] for room in selected_records})
         if len(selected_storey_names) > 1:
@@ -126,7 +139,9 @@ class DialuxStfExporter:
         output_path = os.path.abspath(output_stf_path)
         output_dir = os.path.dirname(output_path)
         os.makedirs(output_dir, exist_ok=True)
-        sidecar_path = os.path.splitext(output_path)[0] + "_rooms.json"
+        sidecar_path = os.path.abspath(
+            metadata_path or os.path.splitext(output_path)[0] + "_rooms.json"
+        )
         if coordinate_transform is not None and geometry_origin_m is not None:
             raise ValueError("Pass a coordinate transform or an origin offset, not both.")
         if coordinate_transform is None and geometry_origin_m is not None:
@@ -220,17 +235,9 @@ class DialuxStfExporter:
             raise ValueError(f"Room '{name}' contains a non-finite IFC coordinate.")
         z_values = [vertex[2] for vertex in xyz]
         z_min, z_max = min(z_values), max(z_values)
-        height = z_max - z_min
-        if height <= 0.05:
-            raise ValueError(f"Room '{name}' is not a closed 3D space with a positive room height.")
-        if self.room_settings["workplane_m"] >= height:
-            raise ValueError(
-                f"Room '{name}' is {height:.3f} m high, below the configured "
-                f"{self.room_settings['workplane_m']:.3f} m workplane. Lower the workplane in Options."
-            )
         footprint = self._ifc_footprint(space)
         storey_elevation = self._storey_elevation(storey)
-        tolerance = max(1e-5, height * 1e-7)
+        tolerance = max(1e-5, (z_max - z_min) * 1e-7)
         floor_triangles = []
         for index in range(0, len(faces) - 2, 3):
             indices = (int(faces[index]), int(faces[index + 1]), int(faces[index + 2]))
@@ -244,6 +251,7 @@ class DialuxStfExporter:
         if not floor_triangles:
             if footprint is not None:
                 contour, floor_z = footprint
+                height = self._validated_room_height(name, floor_z, z_max)
                 metadata = self._safe_properties(space)
                 warnings = []
                 if storey_elevation is not None and abs(floor_z - storey_elevation) > 0.05:
@@ -257,6 +265,7 @@ class DialuxStfExporter:
                 geometry_diagnostics = {
                     "selected_contour_source": "ifc_footprint",
                     "body_floor_z_m": z_min,
+                    "room_top_z_m": z_max,
                     "ifc_footprint_floor_z_m": floor_z,
                     "ifc_footprint_area_m2": Polygon(contour).area,
                     "warnings": warnings,
@@ -352,6 +361,8 @@ class DialuxStfExporter:
                 geometry_diagnostics["warnings"].append(warning)
                 logger.warning(warning)
 
+        height = self._validated_room_height(name, floor_z, z_max)
+        geometry_diagnostics["room_top_z_m"] = z_max
         metadata = self._safe_properties(space)
         return {
             "ifc_global_id": guid,
@@ -365,6 +376,17 @@ class DialuxStfExporter:
             "source_offset_xy_m": [0.0, 0.0],
             "geometry_diagnostics": geometry_diagnostics,
         }
+
+    def _validated_room_height(self, name: str, floor_z: float, top_z: float) -> float:
+        height = top_z - floor_z
+        if not math.isfinite(height) or height <= 0.05:
+            raise ValueError(f"Room '{name}' is not a closed 3D space with a positive room height.")
+        if self.room_settings["workplane_m"] >= height:
+            raise ValueError(
+                f"Room '{name}' is {height:.3f} m high, below the configured "
+                f"{self.room_settings['workplane_m']:.3f} m workplane. Lower the workplane in Options."
+            )
+        return height
 
     def _ifc_footprint(
         self, space: Any
@@ -588,7 +610,12 @@ class DialuxStfExporter:
             room["contour_m_stf"] = list(room["contour_m"])
 
     def _build_stf(self, rooms: list[dict[str, Any]]) -> tuple[list[str], dict[str, Any]]:
-        project_name = self._safe_stf_label(self.inspector.project_name or "IFC Building")
+        default_project_name = "IFC Building" if self.inspector is not None else "Building"
+        project_name = self._safe_stf_label(
+            self.project_name
+            or (self.inspector.project_name if self.inspector is not None else None)
+            or default_project_name
+        )
         author = "DIALux IFC Bridge"
         lines = [
             "[VERSION]",
@@ -644,26 +671,50 @@ class DialuxStfExporter:
             lines.extend(["NrLums=0", "NrStruct=0", "NrFurns=0"])
 
         storeys = sorted({room["source_storey"] for room in rooms})
-        manual_actions = [
-            "In DIALux evo, choose File > Import > STF and import this file. This file contains rooms from one source storey; it does not create the building's native storey hierarchy.",
-        ]
-        warnings = [
-            "STF has no building-storey elevation field. The exporter refuses multiple source storeys rather than flattening or moving them into a misleading layout.",
-            "STF cannot create native DIALux storeys or set their elevations. Reorganizing rooms into true DIALux levels still requires DIALux editing.",
-            "The native IFC importer is the DIALux route for preserving a multi-storey building hierarchy; availability depends on the installed DIALux license.",
-            "Overlapping room footprints on the same storey are rejected because DIALux may split intersecting STF rooms into separate buildings.",
-            "IFC doors, windows, curtain-wall subdivisions and arbitrary wall finishes are not created as native DIALux openings by the STF room importer.",
-            "The required workplane, maintenance factor and reflectances use the configurable values shown in the app; they are lighting-design assumptions, not values recovered from the IFC geometry.",
-        ]
+        if self.source_format.casefold() in {"dwg", "dxf"}:
+            manual_actions = [
+                "Review the companion room-preview DXF, then import this file in DIALux evo using File > Import > STF.",
+                "This output contains one floor of rooms only. Set the correct floor elevation and create or verify walls, doors and windows in DIALux.",
+            ]
+            warnings = [
+                "Room footprints and the estimated exterior contour are inferred from 2D CAD linework; false or missing regions are possible and must be reviewed in the preview DXF.",
+                "The source unit and room height are user-selected assumptions. Confirm scale and height against known dimensions before lighting calculations.",
+                "STF cannot create native DIALux building storeys, parametric walls, doors, windows, or curtain walls.",
+                "The workplane, maintenance factor and reflectances are lighting-design assumptions, not values recovered from the CAD drawing.",
+            ]
+        else:
+            manual_actions = [
+                "In DIALux evo, choose File > Import > STF and import this file. This file contains rooms from one source storey; it does not create the building's native storey hierarchy.",
+            ]
+            warnings = [
+                "STF has no building-storey elevation field. The exporter refuses multiple source storeys rather than flattening or moving them into a misleading layout.",
+                "STF cannot create native DIALux storeys or set their elevations. Reorganizing rooms into true DIALux levels still requires DIALux editing.",
+                "The native IFC importer is the DIALux route for preserving a multi-storey building hierarchy; availability depends on the installed DIALux license.",
+                "Overlapping room footprints on the same storey are rejected because DIALux may split intersecting STF rooms into separate buildings.",
+                "IFC doors, windows, curtain-wall subdivisions and arbitrary wall finishes are not created as native DIALux openings by the STF room importer.",
+                "The required workplane, maintenance factor and reflectances use the configurable values shown in the app; they are lighting-design assumptions, not values recovered from the IFC geometry.",
+            ]
         metadata = {
             "format": "DIALux evo STF room import",
             "format_version": "1.0.5",
             "application_version": APP_VERSION,
-            "ifc_file": self.inspector.file_path,
-            "ifc_schema": self.inspector.schema,
-            "project_name": self.inspector.project_name,
-            "source_length_unit": self.inspector.length_unit,
-            "source_to_meters": self.inspector.unit_scale_to_meters,
+            "source_format": self.source_format,
+            "source_file": self.source_file or (
+                self.inspector.file_path if self.inspector is not None else None
+            ),
+            "ifc_file": self.inspector.file_path if self.inspector is not None else None,
+            "ifc_schema": self.inspector.schema if self.inspector is not None else None,
+            "project_name": project_name,
+            "source_length_unit": self.source_unit or (
+                self.inspector.length_unit if self.inspector is not None else None
+            ),
+            "source_to_meters": self.source_unit_to_meters
+            if self.source_unit_to_meters is not None
+            else (
+                self.inspector.unit_scale_to_meters
+                if self.inspector is not None
+                else None
+            ),
             "room_defaults": self.room_settings,
             "source_storeys": storeys,
             "rooms": rooms,

@@ -8,15 +8,19 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest import mock
 import threading
 
 import ifcopenshell
+import ezdxf
 
 from src.architecture_inventory import IfcArchitectureInventoryExporter
+from src.app import DialuxIFCApp
 from src.coordinate_transform import CoordinateTransform
 from src.dialux_bridge import find_dialux_executable, send_to_dialux
 from src.dxf_exporter import DialuxDxfExporter
+from src.dwg_importer import DwgRoomImporter
 from src.ifc_parser import IfcModelInspector
 from src.native_exporter import (
     DialuxNativeProjectExporter,
@@ -25,6 +29,235 @@ from src.native_exporter import (
 )
 from src.obj_exporter import DialuxObjExporter
 from src.stf_exporter import DialuxStfExporter
+
+
+class DwgRoomImporterTests(unittest.TestCase):
+    def test_creates_stf_rooms_and_a_review_dxf_from_closed_plan_regions(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = os.path.join(temp_dir, "floor plan.dxf")
+            output = os.path.join(temp_dir, "exports")
+            document = ezdxf.new("R2018")
+            document.header["$INSUNITS"] = 6
+            modelspace = document.modelspace()
+            wall_layer = {"layer": "A-WALL"}
+            modelspace.add_lwpolyline(
+                [(42.5, 42.8), (46.5, 42.8), (46.5, 47.8), (42.5, 47.8)],
+                close=True,
+                dxfattribs=wall_layer,
+            )
+            modelspace.add_lwpolyline(
+                [(46.5, 42.8), (52.5, 42.8), (52.5, 47.8), (46.5, 47.8)],
+                close=True,
+                dxfattribs=wall_layer,
+            )
+            document.saveas(source)
+
+            def create_native_project(
+                source_file: str,
+                source_format: str,
+                project_name: str,
+                room_records: list[dict[str, Any]],
+                output_evo_path: str,
+                **_kwargs: Any,
+            ) -> dict[str, str]:
+                with open(output_evo_path, "wb") as project_file:
+                    project_file.write(b"test evo")
+                audit_path = os.path.splitext(output_evo_path)[0] + "_room_audit.json"
+                with open(audit_path, "w", encoding="utf-8") as audit_file:
+                    audit_file.write("{}")
+                return {"room_audit_path": audit_path}
+
+            with mock.patch.object(
+                DialuxNativeProjectExporter,
+                "probe_drawing_scale",
+                return_value=1.0,
+            ), mock.patch.object(
+                DialuxNativeProjectExporter,
+                "export_room_records",
+                side_effect=create_native_project,
+            ) as native_export:
+                result = DwgRoomImporter(
+                    source_unit="metres",
+                    room_height_m=3.0,
+                    minimum_room_area_m2=4.0,
+                ).export(source, output)
+
+            self.assertEqual(result["room_count"], 2)
+            self.assertEqual(result["building_contour_count"], 1)
+            self.assertTrue(os.path.isfile(result["project_path"]))
+            self.assertTrue(os.path.isfile(result["room_audit_path"]))
+            self.assertTrue(os.path.isfile(result["stf_path"]))
+            self.assertTrue(os.path.isfile(result["preview_dxf_path"]))
+            self.assertTrue(os.path.isfile(result["metadata_path"]))
+            self.assertIn("Open the generated EVO directly", result["manual_actions"][0])
+            self.assertNotIn("import this file in DIALux evo", result["manual_actions"][0])
+            with open(result["stf_path"], encoding="latin-1") as stf_file:
+                stf_text = stf_file.read()
+            self.assertIn("NrRooms=2", stf_text)
+            preview = ezdxf.readfile(result["preview_dxf_path"])
+            room_polylines = preview.modelspace().query('LWPOLYLINE[layer=="ROOM_BOUNDARIES"]')
+            self.assertEqual(len(room_polylines), 2)
+            preview_points = [point for polyline in room_polylines for point in polyline.get_points("xy")]
+            self.assertAlmostEqual(min(point[0] for point in preview_points), 0.0)
+            self.assertAlmostEqual(max(point[0] for point in preview_points), 10.0)
+            self.assertAlmostEqual(min(point[1] for point in preview_points), 0.0)
+            self.assertAlmostEqual(max(point[1] for point in preview_points), 5.0)
+            self.assertEqual(len(preview.modelspace().query('LWPOLYLINE[layer=="BUILDING_CONTOUR"]')), 1)
+            with open(result["metadata_path"], encoding="utf-8") as metadata_file:
+                metadata = json.load(metadata_file)
+            self.assertEqual(metadata["source_format"], "DXF")
+            self.assertEqual(metadata["source_to_meters"], 1.0)
+            self.assertIn("2D CAD linework", metadata["limitations"][0])
+            self.assertEqual(os.path.basename(result["metadata_path"]), "floor plan_rooms.json")
+            native_export.assert_called_once()
+            self.assertEqual(native_export.call_args.args[1], "DXF")
+            self.assertEqual(len(native_export.call_args.args[3]), 2)
+            self.assertEqual(native_export.call_args.kwargs["drawing_scale_unit"], "Meter")
+            self.assertEqual(result["drawing_info"]["drawing_source_origin"], [42.5, 42.8])
+            self.assertEqual(result["drawing_info"]["drawing_coordinate_offset_m"], [-42.5, -42.8])
+            self.assertEqual(
+                result["drawing_info"]["drawing_alignment_basis"],
+                "DIALux CAD drawing lower-left origin",
+            )
+            building_contour = native_export.call_args.kwargs["building_contour_m"]
+            contour_area = abs(sum(
+                building_contour[index][0] * building_contour[(index + 1) % len(building_contour)][1]
+                - building_contour[(index + 1) % len(building_contour)][0] * building_contour[index][1]
+                for index in range(len(building_contour))
+            )) / 2
+            self.assertAlmostEqual(contour_area, 50.0)
+
+    def test_detected_rooms_use_the_scale_applied_by_dialux(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = os.path.join(temp_dir, "scaled-plan.dxf")
+            document = ezdxf.new("R2018")
+            document.header["$INSUNITS"] = 6
+            modelspace = document.modelspace()
+            modelspace.add_lwpolyline([(0, 0), (40, 0), (40, 50), (0, 50)], close=True)
+            modelspace.add_lwpolyline([(40, 0), (100, 0), (100, 50), (40, 50)], close=True)
+            document.saveas(source)
+
+            importer = DwgRoomImporter(source_unit="metres", minimum_room_area_m2=4.0)
+            importer.geometry_scale_to_meters = 0.1
+            rooms, boundary, info = importer._extract_rooms(
+                source,
+                progress_callback=None,
+                cancel_event=None,
+            )
+
+        self.assertEqual(len(rooms), 2)
+        self.assertAlmostEqual(rooms[0]["ifc_properties"]["candidate_area_m2"], 20.0)
+        room_points = [point for room in rooms for point in room["contour_m"]]
+        self.assertAlmostEqual(max(point[0] for point in room_points), 10.0)
+        self.assertAlmostEqual(max(point[1] for point in room_points), 5.0)
+        self.assertEqual(len(boundary), 1)
+        self.assertAlmostEqual(boundary[0].area, 50.0)
+        self.assertEqual(info["building_contour_method"], "concave hull of selected architectural plan linework")
+
+    def test_detects_small_room_and_snaps_submillimeter_wall_gaps(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = os.path.join(temp_dir, "small-room.dxf")
+            document = ezdxf.new("R2018")
+            modelspace = document.modelspace()
+            wall_layer = {"layer": "A-WALL"}
+            modelspace.add_line((0, 0), (0.8, 0), dxfattribs=wall_layer)
+            modelspace.add_line((0.8, 0), (0.8, 0.8), dxfattribs=wall_layer)
+            modelspace.add_line((0.8, 0.8), (0, 0.8), dxfattribs=wall_layer)
+            modelspace.add_line((0, 0.8), (0, 0.0004), dxfattribs=wall_layer)
+            document.saveas(source)
+
+            rooms, boundary, info = DwgRoomImporter()._extract_rooms(
+                source,
+                progress_callback=None,
+                cancel_event=None,
+            )
+
+        self.assertEqual(len(rooms), 1)
+        self.assertAlmostEqual(rooms[0]["ifc_properties"]["candidate_area_m2"], 0.64)
+        self.assertEqual(len(boundary), 1)
+        self.assertAlmostEqual(boundary[0].area, 0.64)
+        self.assertEqual(info["geometry_snap_grid_m"], 0.001)
+        self.assertEqual(info["building_contour_method"], "concave hull of architectural wall linework")
+
+    def test_alignment_origin_falls_back_to_flattened_modelspace_bounds(self) -> None:
+        document = ezdxf.new("R2018")
+        document.header["$EXTMIN"] = (1e20, 1e20, 1e20)
+        document.header["$EXTMAX"] = (-1e20, -1e20, -1e20)
+        document.modelspace().add_lwpolyline(
+            [(40, 50), (45, 50), (45, 55), (40, 55)],
+            close=True,
+        )
+
+        origin = DwgRoomImporter._drawing_origin_xy(document)
+
+        self.assertEqual(origin, (40.0, 50.0))
+
+    def test_nested_nonarchitectural_layers_are_excluded_from_room_linework(self) -> None:
+        document = ezdxf.new("R2018")
+        block = document.blocks.new("Architectural plan")
+        block.add_line((0, 0), (5, 0), dxfattribs={"layer": "A-WALL"})
+        block.add_line((0, 0), (0, 5), dxfattribs={"layer": "A-CEILING"})
+        document.modelspace().add_blockref(
+            "Architectural plan",
+            (0, 0),
+            dxfattribs={"layer": "A-WALL"},
+        )
+
+        entities = list(DwgRoomImporter()._iter_plan_entities(document))
+
+        self.assertIn("a-wall", {entity.dxf.layer.casefold() for entity in entities})
+        self.assertNotIn("a-ceiling", {entity.dxf.layer.casefold() for entity in entities})
+
+    def test_rejects_unknown_units_and_non_positive_area_threshold(self) -> None:
+        with self.assertRaisesRegex(ValueError, "Unsupported DWG source unit"):
+            DwgRoomImporter(source_unit="yards")
+        with self.assertRaisesRegex(ValueError, "Minimum room area"):
+            DwgRoomImporter(minimum_room_area_m2=0)
+
+    def test_dwgs_require_a_local_autocad_converter_or_a_dxf_export(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = os.path.join(temp_dir, "plan.dwg")
+            with open(source, "wb") as source_file:
+                source_file.write(b"test")
+            with mock.patch.object(DwgRoomImporter, "_find_accoreconsole", return_value=None):
+                with self.assertRaisesRegex(RuntimeError, "save the drawing as DXF"):
+                    DwgRoomImporter()._convert_dwg(source, temp_dir, None)
+
+    def test_dwg_conversion_quotes_output_paths_with_spaces(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="dwg conversion ") as temp_dir:
+            source = os.path.join(temp_dir, "plan.dwg")
+            Path(source).write_bytes(b"test")
+
+            class FinishedProcess:
+                returncode = 0
+
+                @staticmethod
+                def poll() -> int:
+                    return 0
+
+                @staticmethod
+                def communicate(timeout: float) -> tuple[bytes, None]:
+                    return b"", None
+
+            def finish_conversion(arguments: list[str], **_kwargs: Any) -> FinishedProcess:
+                script_path = arguments[arguments.index("/s") + 1]
+                script_lines = Path(script_path).read_text(encoding="ascii").splitlines()
+                output_path = script_lines[-1].strip('"')
+                self.assertEqual(script_lines[-1], f'"{output_path}"')
+                Path(output_path).write_bytes(b"converted")
+                return FinishedProcess()
+
+            with mock.patch.object(
+                DwgRoomImporter,
+                "_find_accoreconsole",
+                return_value="accoreconsole.exe",
+            ), mock.patch(
+                "src.dwg_importer.subprocess.Popen",
+                side_effect=finish_conversion,
+            ):
+                result = DwgRoomImporter()._convert_dwg(source, temp_dir, None)
+
+            self.assertTrue(os.path.isfile(result))
 
 
 def create_minimal_ifc(path: str, include_storey: bool = True) -> None:
@@ -308,6 +541,36 @@ def create_geometry_ifc(
     model.write(path)
 
 
+class TaskbarIconTests(unittest.TestCase):
+    def test_sets_only_the_large_windows_icon_for_the_taskbar(self) -> None:
+        shell32 = SimpleNamespace(
+            SetCurrentProcessExplicitAppUserModelID=mock.Mock(return_value=0)
+        )
+        load_image = mock.Mock(return_value=12345)
+        send_message = mock.Mock(side_effect=[67890, 0, 0])
+        get_ancestor = mock.Mock(return_value=789)
+        user32 = SimpleNamespace(
+            LoadImageW=load_image,
+            SendMessageW=send_message,
+            GetAncestor=get_ancestor,
+        )
+        app = mock.Mock()
+        app.winfo_id.return_value = 456
+
+        with mock.patch("src.app.ctypes.WinDLL", side_effect=[shell32, user32]):
+            DialuxIFCApp._set_taskbar_icon(app)
+
+        shell32.SetCurrentProcessExplicitAppUserModelID.assert_called_once_with(
+            "YosifKhalifa.DIALuxIFCBridge.2.6"
+        )
+        get_ancestor.assert_called_once_with(456, 2)
+        self.assertEqual(send_message.call_count, 3)
+        self.assertEqual(send_message.call_args_list[0].args, (789, 0x007F, 0, 0))
+        self.assertEqual(send_message.call_args_list[1].args, (789, 0x0080, 0, 67890))
+        self.assertEqual(send_message.call_args_list[2].args, (789, 0x0080, 1, 12345))
+        self.assertEqual(app._taskbar_icon_handle, 12345)
+
+
 class IfcParserTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -316,6 +579,32 @@ class IfcParserTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
+
+    def test_tessellation_settings_keep_opening_subtractions_and_refine_curves(self) -> None:
+        class FakeSettings:
+            USE_WORLD_COORDS = 1
+            WELD_VERTICES = 2
+            DISABLE_OPENING_SUBTRACTIONS = 3
+            CONVERT_BACK_UNITS = 4
+            APPLY_DEFAULT_MATERIALS = 5
+            MESHER_LINEAR_DEFLECTION = 6
+            MESHER_ANGULAR_DEFLECTION = 7
+            CIRCLE_SEGMENTS = 8
+
+            def __init__(self) -> None:
+                self.values = {}
+
+            def set(self, key: int, value: object) -> None:
+                self.values[key] = value
+
+        fake_settings = FakeSettings()
+        with mock.patch("src.ifc_parser.ifcopenshell.geom.settings", return_value=fake_settings):
+            IfcModelInspector(self.ifc_path).get_tessellation_settings()
+
+        self.assertIs(fake_settings.values[FakeSettings.DISABLE_OPENING_SUBTRACTIONS], False)
+        self.assertAlmostEqual(fake_settings.values[FakeSettings.MESHER_LINEAR_DEFLECTION], 0.001)
+        self.assertAlmostEqual(fake_settings.values[FakeSettings.MESHER_ANGULAR_DEFLECTION], 0.1)
+        self.assertEqual(fake_settings.values[FakeSettings.CIRCLE_SEGMENTS], 24)
 
     def test_reads_units_storeys_spaces_and_boundaries(self) -> None:
         inspector = IfcModelInspector(self.ifc_path).load()
@@ -779,10 +1068,19 @@ class StfExporterTests(unittest.TestCase):
         inspector = IfcModelInspector(self.ifc_path).load()
         room = DialuxStfExporter(inspector).extract_rooms()[0]
         self.assertAlmostEqual(room["floor_z_m"], 0.5)
+        self.assertAlmostEqual(room["height_m"], 2.5)
+        self.assertAlmostEqual(room["geometry_diagnostics"]["room_top_z_m"], 3.0)
         self.assertEqual(
             room["contour_m"],
             [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
         )
+
+    def test_selected_footprint_height_must_remain_above_workplane(self) -> None:
+        self._add_ifc_footprint(storey_elevation=2.5, footprint_elevation=2.5)
+        inspector = IfcModelInspector(self.ifc_path).load()
+
+        with self.assertRaisesRegex(ValueError, "below the configured 0.850 m workplane"):
+            DialuxStfExporter(inspector).extract_rooms()
 
     def test_ignores_ifc_footprint_when_body_floor_matches_storey(self) -> None:
         self._add_ifc_footprint(storey_elevation=0.0, footprint_elevation=0.5)
@@ -986,6 +1284,34 @@ class StfExporterTests(unittest.TestCase):
 
 
 class NativeProjectPlanTests(unittest.TestCase):
+    def test_native_model_plan_builds_cad_rooms_without_ifc_meshes(self) -> None:
+        record = {
+            "ifc_global_id": "DWG-000001",
+            "name": "Room 001",
+            "source_storey": "Ground Floor",
+            "source_storey_elevation_m": 0.0,
+            "floor_z_m": 0.0,
+            "height_m": 3.0,
+            "contour_m": [(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)],
+        }
+        plan = build_native_model_plan(
+            None,
+            [record],
+            include_native_geometry=False,
+            project_name="ARCH",
+            site_info={
+                "location": "DWG import location",
+                "latitude_degrees": None,
+                "longitude_degrees": None,
+            },
+        )
+
+        self.assertEqual(plan["project_name"], "ARCH")
+        self.assertEqual(plan["site"]["location"], "DWG import location")
+        self.assertEqual(len(plan["storeys"]), 1)
+        self.assertEqual(plan["storeys"][0]["rooms"][0]["source_name"], "Room 001")
+        self.assertEqual(plan["native_elements"], [])
+
     def test_native_geometry_plan_tessellates_products_with_shared_transform(self) -> None:
         class Product:
             GlobalId = "Wall-GlobalId"
@@ -1016,7 +1342,245 @@ class NativeProjectPlanTests(unittest.TestCase):
         mesh = plan["native_elements"][0]
         self.assertEqual(mesh["ifc_global_id"], "Wall-GlobalId")
         self.assertEqual(mesh["ifc_type"], "IfcWall")
+        self.assertTrue(mesh["name"].endswith("[Wall-GlobalId]"))
+        self.assertLessEqual(len(mesh["name"]), 80)
         self.assertEqual(mesh["triangles"], [[(0.0, 0.0, 3.0), (1.0, 0.0, 3.0), (0.0, 1.0, 3.0)]])
+
+    def test_native_geometry_plan_preserves_per_face_ifc_materials(self) -> None:
+        class Product:
+            GlobalId = "Window-GlobalId"
+            Name = "East glazing"
+            Representation = object()
+
+            def id(self): return 111
+            def is_a(self, name=None): return "IfcWindow" if name is None else name == "IfcWindow"
+
+        product = Product()
+        inspector = SimpleNamespace(
+            project_name="School",
+            ifc_file=SimpleNamespace(by_type=lambda name: [product] if name == "IfcProduct" else []),
+            element_to_storey={"Window-GlobalId": "Level 1"},
+            unit_scale_to_meters=1.0,
+            get_tessellation_settings=lambda: object(),
+        )
+        record = {
+            "name": "Room",
+            "source_storey": "Level 1",
+            "floor_z_m": 0.0,
+            "height_m": 3.0,
+            "contour_m": [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)],
+        }
+        styles = [
+            SimpleNamespace(
+                name="Opaque frame",
+                diffuse=SimpleNamespace(components=(0.2, 0.3, 0.4)),
+                specular=SimpleNamespace(components=(0.1, 0.1, 0.1)),
+                transparency=0.0,
+            ),
+            SimpleNamespace(
+                name="Blue glazing",
+                diffuse=SimpleNamespace(components=(0.1, 0.25, 0.8)),
+                specular=SimpleNamespace(components=(0.7, 0.7, 0.8)),
+                transparency=0.75,
+            ),
+        ]
+        shape = SimpleNamespace(geometry=SimpleNamespace(
+            verts=(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0),
+            faces=(0, 1, 2, 0, 2, 3),
+            materials=styles,
+            material_ids=(0, 1),
+        ))
+        with mock.patch("src.native_exporter.ifcopenshell.geom.create_shape", return_value=shape):
+            plan = build_native_model_plan(inspector, [record])
+
+        mesh = plan["native_elements"][0]
+        self.assertEqual(mesh["triangle_material_ids"], [0, 1])
+        self.assertEqual(mesh["materials"][0]["diffuse_rgb"], [0.2, 0.3, 0.4])
+        self.assertEqual(mesh["materials"][0]["transparency"], 0.0)
+        self.assertEqual(mesh["materials"][1]["diffuse_rgb"], [0.1, 0.25, 0.8])
+        self.assertEqual(mesh["materials"][1]["transparency"], 0.75)
+        self.assertEqual(sum(mesh["material_triangle_counts"].values()), 2)
+
+    def test_native_geometry_warns_when_curtain_wall_has_no_ifc_representation(self) -> None:
+        class Product:
+            GlobalId = "Curtain-Wall-Without-Geometry"
+            Name = "East curtain wall"
+            Representation = None
+
+            def id(self): return 112
+            def is_a(self, name=None):
+                return "IfcCurtainWall" if name is None else name == "IfcCurtainWall"
+
+        product = Product()
+        inspector = SimpleNamespace(
+            project_name="School",
+            ifc_file=SimpleNamespace(by_type=lambda name: [product] if name == "IfcProduct" else []),
+            element_to_storey={"Curtain-Wall-Without-Geometry": "Level 1"},
+            unit_scale_to_meters=1.0,
+            get_tessellation_settings=lambda: object(),
+        )
+        record = {
+            "name": "Room",
+            "source_storey": "Level 1",
+            "floor_z_m": 0.0,
+            "height_m": 3.0,
+            "contour_m": [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)],
+        }
+
+        plan = build_native_model_plan(inspector, [record])
+
+        self.assertEqual(plan["native_elements"], [])
+        self.assertTrue(any("no IFC representation" in warning for warning in plan["native_geometry_warnings"]))
+
+    def test_native_geometry_infers_storey_for_unassigned_product(self) -> None:
+        class Product:
+            GlobalId = "Unassigned-Wall"
+            Name = "Unassigned wall"
+            Representation = object()
+
+            def id(self): return 12
+            def is_a(self, name=None): return "IfcWall" if name is None else name == "IfcWall"
+
+        product = Product()
+        inspector = SimpleNamespace(
+            project_name="School",
+            ifc_file=SimpleNamespace(by_type=lambda name: [product] if name == "IfcProduct" else []),
+            element_to_storey={"Unassigned-Wall": "Unassigned"},
+            unit_scale_to_meters=1.0,
+            get_tessellation_settings=lambda: object(),
+        )
+        shape = SimpleNamespace(geometry=SimpleNamespace(
+            verts=(0.0, 0.0, 3.0, 1.0, 0.0, 3.0, 0.0, 1.0, 3.0),
+            faces=(0, 1, 2),
+        ))
+        records = [
+            {
+                "name": f"Room {index}",
+                "source_storey": name,
+                "source_storey_elevation_m": elevation,
+                "floor_z_m": elevation,
+                "height_m": 3.0,
+                "contour_m": [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)],
+            }
+            for index, (name, elevation) in enumerate((("Level 1", 0.0), ("Level 2", 3.0)))
+        ]
+        with mock.patch("src.native_exporter.ifcopenshell.geom.create_shape", return_value=shape):
+            plan = build_native_model_plan(inspector, records)
+
+        self.assertEqual(plan["native_elements"][0]["storey"], "Level 2")
+        self.assertEqual(
+            plan["native_elements"][0]["storey_assignment_basis"],
+            "lowest_geometry_elevation",
+        )
+        self.assertEqual(
+            plan["native_elements"][0]["triangles"],
+            [[(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)]],
+        )
+        self.assertEqual(
+            plan["native_elements"][0]["bounds_m"]["min"][2],
+            3.0,
+        )
+        self.assertTrue(any("assigned to 'Level 2'" in warning for warning in plan["native_geometry_warnings"]))
+
+    def test_unassigned_multistory_element_uses_its_lowest_geometry_elevation(self) -> None:
+        class Product:
+            GlobalId = "Unassigned-Tall-Wall"
+            Name = "Tall wall"
+            Representation = object()
+
+            def id(self): return 13
+            def is_a(self, name=None): return "IfcWall" if name is None else name == "IfcWall"
+
+        product = Product()
+        inspector = SimpleNamespace(
+            project_name="School",
+            ifc_file=SimpleNamespace(by_type=lambda name: [product] if name == "IfcProduct" else []),
+            element_to_storey={"Unassigned-Tall-Wall": "Unassigned"},
+            unit_scale_to_meters=1.0,
+            get_tessellation_settings=lambda: object(),
+        )
+        shape = SimpleNamespace(geometry=SimpleNamespace(
+            verts=(0.0, 0.0, 0.0, 1.0, 0.0, 3.0, 0.0, 1.0, 3.0),
+            faces=(0, 1, 2),
+        ))
+        records = [
+            {
+                "name": f"Room {index}",
+                "source_storey": name,
+                "source_storey_elevation_m": elevation,
+                "floor_z_m": elevation,
+                "height_m": 3.0,
+                "contour_m": [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)],
+            }
+            for index, (name, elevation) in enumerate((("Level 1", 0.0), ("Level 2", 3.0)))
+        ]
+        with mock.patch(
+            "src.native_exporter.ifcopenshell.geom.create_shape",
+            return_value=shape,
+        ):
+            plan = build_native_model_plan(inspector, records)
+
+        self.assertEqual(plan["native_elements"][0]["storey"], "Level 1")
+
+    def test_native_geometry_reports_degenerate_tessellation(self) -> None:
+        class Product:
+            GlobalId = "Degenerate-Wall"
+            Name = "Degenerate wall"
+            Representation = object()
+
+            def id(self): return 14
+            def is_a(self, name=None): return "IfcWall" if name is None else name == "IfcWall"
+
+        product = Product()
+        inspector = SimpleNamespace(
+            project_name="School",
+            ifc_file=SimpleNamespace(by_type=lambda name: [product] if name == "IfcProduct" else []),
+            element_to_storey={"Degenerate-Wall": "Level 1"},
+            unit_scale_to_meters=1.0,
+            get_tessellation_settings=lambda: object(),
+        )
+        shape = SimpleNamespace(geometry=SimpleNamespace(
+            verts=(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0),
+            faces=(0, 1, 2),
+        ))
+        record = {
+            "name": "Room",
+            "source_storey": "Level 1",
+            "floor_z_m": 0.0,
+            "height_m": 3.0,
+            "contour_m": [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)],
+        }
+        with mock.patch(
+            "src.native_exporter.ifcopenshell.geom.create_shape",
+            return_value=shape,
+        ):
+            plan = build_native_model_plan(inspector, [record])
+
+        self.assertEqual(plan["native_elements"], [])
+        self.assertTrue(any("degenerate triangle" in warning for warning in plan["native_geometry_warnings"]))
+
+    def test_native_storey_height_uses_median_when_no_upper_level_is_selected(self) -> None:
+        inspector = SimpleNamespace(project_name="School")
+        records = [
+            {
+                "name": name,
+                "source_storey": "Level 1",
+                "source_storey_elevation_m": 0.0,
+                "floor_z_m": 0.0,
+                "height_m": height,
+                "contour_m": [(x, 0.0), (x + 2.0, 0.0), (x + 2.0, 2.0)],
+            }
+            for name, height, x in (("Short room", 2.8, 0.0), ("Tall room", 4.2, 3.0))
+        ]
+
+        plan = build_native_model_plan(inspector, records)
+
+        self.assertEqual(plan["storeys"][0]["height_m"], 3.5)
+        self.assertEqual(plan["storeys"][0]["height_basis"], "median_room_geometry")
+        self.assertEqual(
+            [room["height_m"] for room in plan["storeys"][0]["rooms"]],
+            [2.8, 4.2],
+        )
 
     def test_native_host_requires_a_bundled_dotnet_runtime(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1207,8 +1771,32 @@ class NativeProjectPlanTests(unittest.TestCase):
         self.assertAlmostEqual(plan["storeys"][0]["elevation_m"], -1.2)
         self.assertAlmostEqual(plan["storeys"][1]["elevation_m"], 3.0)
         self.assertEqual(plan["storeys"][1]["rooms"][0]["contour"][0], [7.0, 15.0])
+        self.assertEqual(plan["storeys"][0]["height_m"], 4.2)
+        self.assertEqual(plan["storeys"][0]["height_basis"], "next_selected_storey_floor")
         self.assertEqual(plan["storeys"][1]["height_m"], 2.8)
+        self.assertEqual(plan["storeys"][1]["height_basis"], "median_room_geometry")
         self.assertEqual(plan["workplane_m"], 0.8)
+
+    def test_building_outline_uses_the_same_coordinate_transform_as_rooms(self) -> None:
+        record = {
+            "name": "Room 1",
+            "source_storey": "Level 1",
+            "source_storey_elevation_m": 0.0,
+            "floor_z_m": 0.0,
+            "height_m": 3.0,
+            "contour_m": [(10.0, 20.0), (12.0, 20.0), (12.0, 23.0)],
+        }
+        plan = build_native_model_plan(
+            None,
+            [record],
+            geometry_origin_m=(3.0, 5.0, 0.0),
+            include_native_geometry=False,
+            building_contour_m=[(10.0, 20.0), (13.0, 20.0), (13.0, 24.0)],
+        )
+        self.assertEqual(
+            plan["building_contour"],
+            [[7.0, 15.0], [10.0, 15.0], [10.0, 19.0]],
+        )
 
     def test_rejects_rooms_without_storey_assignment(self) -> None:
         inspector = SimpleNamespace(project_name="School")
@@ -1311,13 +1899,14 @@ class NativeProjectPlanTests(unittest.TestCase):
         plan = {
             "site": {"location": "Test site", "latitude_degrees": None, "longitude_degrees": None},
             "storeys": [{
-                "name": "Level 1", "elevation_m": 0.0, "source_elevation_m": 0.0,
+                "name": "Level 1", "elevation_m": 0.0, "height_m": 3.0,
+                "height_basis": "median_room_geometry", "source_elevation_m": 0.0,
                 "elevation_basis": "room geometry", "rooms": [{"name": "Room A"}, {"name": "Room B"}],
             }],
         }
         readback = {
             "location": "Test site", "buildings": [{"storeys": [{
-                "name": "Level 1", "elevation_m": 0.0, "rooms": ["Room A", "Room B"],
+                "name": "Level 1", "elevation_m": 0.0, "height_m": 3.0, "rooms": ["Room A", "Room B"],
                 "room_floor_elevations_m": [0.0, 0.0],
                 "storey_elements": [{"contour_count": 2, "associated_space_count": 2}],
             }]}],
@@ -1326,25 +1915,115 @@ class NativeProjectPlanTests(unittest.TestCase):
         self.assertEqual(len(verified), 1)
         self.assertEqual(verified[0]["storey_elements"][0]["associated_space_count"], 2)
 
+        readback["buildings"][0]["storeys"][0]["height_m"] = 2.5
+        with self.assertRaisesRegex(RuntimeError, "reloaded at height"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+        readback["buildings"][0]["storeys"][0]["height_m"] = 3.0
         readback["buildings"][0]["storeys"][0]["storey_elements"][0]["associated_space_count"] = 1
         with self.assertRaisesRegex(RuntimeError, "native room-boundary contours"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+
+    def test_native_readback_requires_embedded_cad_and_exterior_floor_slab(self) -> None:
+        plan = {
+            "site": {"location": "CAD import location", "latitude_degrees": None, "longitude_degrees": None},
+            "building_contour": [[0.0, 0.0], [10.0, 0.0], [10.0, 8.0]],
+            "source_drawing": {"file_name": "plan.dwg", "scale_factor": 0.1},
+            "storeys": [{
+                "name": "Ground Floor", "elevation_m": 0.0, "height_m": 3.0,
+                "source_elevation_m": 0.0, "elevation_basis": "room geometry",
+                "height_basis": "median_room_geometry",
+                "rooms": [{"name": "Room A"}],
+            }],
+        }
+        storey = {
+            "name": "Ground Floor", "elevation_m": 0.0, "height_m": 3.0,
+            "rooms": ["Room A"], "room_floor_elevations_m": [0.0],
+            "storey_elements": [{"contour_count": 1, "associated_space_count": 1}],
+            "drawings": [{
+                "file_name": "plan.dwg",
+                "scale_factor": 0.1,
+                "saved_in_project": True,
+            }],
+        }
+        readback = {
+            "location": "CAD import location",
+            "native_counts": {"floor_slab_count": 1},
+            "buildings": [{"storeys": [storey]}],
+        }
+        self.assertEqual(len(DialuxNativeProjectExporter._verify_readback(plan, readback)), 1)
+
+        storey["drawings"][0]["saved_in_project"] = False
+        with self.assertRaisesRegex(RuntimeError, "did not embed the original CAD drawing"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+        storey["drawings"][0]["saved_in_project"] = True
+        storey["drawings"][0]["scale_factor"] = 1.0
+        with self.assertRaisesRegex(RuntimeError, "different scale"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+        storey["drawings"][0]["scale_factor"] = 0.1
+        readback["native_counts"]["floor_slab_count"] = 0
+        with self.assertRaisesRegex(RuntimeError, "no native floor slab"):
             DialuxNativeProjectExporter._verify_readback(plan, readback)
 
     def test_native_readback_requires_each_requested_ifc_mesh(self) -> None:
         plan = {
             "site": {"location": "Test site", "latitude_degrees": None, "longitude_degrees": None},
-            "native_elements": [{"storey": "Level 1"}],
-            "storeys": [{"name": "Level 1", "elevation_m": 0.0, "source_elevation_m": 0.0,
+            "native_elements": [{
+                "storey": "Level 1",
+                "name": "IfcWall: Wall [Wall-GlobalId]",
+                "triangle_count": 2,
+                "bounds_m": {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]},
+            }],
+            "storeys": [{"name": "Level 1", "elevation_m": 0.0, "height_m": 3.0,
+                         "height_basis": "median_room_geometry", "source_elevation_m": 0.0,
                          "elevation_basis": "room geometry", "rooms": [{"name": "Room A"}]}],
         }
         storey = {
-            "name": "Level 1", "elevation_m": 0.0, "rooms": ["Room A"],
+            "name": "Level 1", "elevation_m": 0.0, "height_m": 3.0, "rooms": ["Room A"],
             "room_floor_elevations_m": [0.0],
             "storey_elements": [{"contour_count": 1, "associated_space_count": 1}],
-            "contained_elements": [{"is_generic_geometry": True}],
+            "contained_elements": [{
+                "name": "IfcWall: Wall [Wall-GlobalId]",
+                "is_generic_geometry": True,
+                "triangle_count": 2,
+                "world_bounds_m": {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]},
+                "materials": [{
+                    "name": "IFC_Wall_Probe",
+                    "triangle_count": 2,
+                    "transparency": 0.0,
+                }],
+            }],
         }
         readback = {"location": "Test site", "buildings": [{"storeys": [storey]}]}
         self.assertEqual(len(DialuxNativeProjectExporter._verify_readback(plan, readback)), 1)
+        plan["native_elements"][0]["material_triangle_counts"] = {"IFC_Wall_Probe": 2}
+        plan["native_elements"][0]["materials"] = [{
+            "name": "IFC_Wall_Probe",
+            "transparency": 0.0,
+        }]
+        storey["contained_elements"][0]["materials"][0]["transparency"] = 0.0
+        self.assertEqual(len(DialuxNativeProjectExporter._verify_readback(plan, readback)), 1)
+        storey["contained_elements"][0]["materials"][0]["transparency"] = 0.5
+        with self.assertRaisesRegex(RuntimeError, "did not preserve transparency"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+        storey["contained_elements"][0]["materials"][0]["transparency"] = 0.0
+        storey["contained_elements"][0]["materials"][0]["triangle_count"] = 1
+        with self.assertRaisesRegex(RuntimeError, "triangles with material"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+        storey["contained_elements"][0]["materials"][0]["triangle_count"] = 2
+        storey["contained_elements"][0]["triangle_count"] = 1
+        with self.assertRaisesRegex(RuntimeError, "reloaded with 1 triangles"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+        storey["contained_elements"][0]["triangle_count"] = 2
+        storey["contained_elements"][0]["world_bounds_m"]["max"][2] = 0.5
+        with self.assertRaisesRegex(RuntimeError, "incorrect world-space max bounds"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
+        storey["contained_elements"][0]["world_bounds_m"]["max"][2] = 1.0
+        storey["contained_elements"] = [{
+            "name": "IfcWall: Another wall [Other-GlobalId]",
+            "is_generic_geometry": True,
+        }]
+        with self.assertRaisesRegex(RuntimeError, "missing 1 native IFC mesh"):
+            DialuxNativeProjectExporter._verify_readback(plan, readback)
         storey["contained_elements"] = []
         with self.assertRaisesRegex(RuntimeError, "native IFC mesh elements"):
             DialuxNativeProjectExporter._verify_readback(plan, readback)

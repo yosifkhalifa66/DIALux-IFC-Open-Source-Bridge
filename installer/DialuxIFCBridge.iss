@@ -1,5 +1,5 @@
 #define AppName "DIALux IFC Bridge"
-#define AppVersion "2.5.0"
+#define AppVersion "2.6.0"
 #define AppPublisher "Yosif Khalifa"
 #define AppExeName "DialuxIFCBridge.exe"
 
@@ -18,6 +18,7 @@ OutputBaseFilename=DialuxIFCBridge-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\assets\bridge.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 CloseApplications=yes
 RestartApplications=no

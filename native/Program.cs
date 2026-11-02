@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Windows;
+using LinqExpression = System.Linq.Expressions.Expression;
 using Dial.Compression.API;
 using Dial.Dialux.App.Core;
 using Dial.Dialux.App.Core.Services;
@@ -15,6 +17,7 @@ using Dial.Dialux.Classlib;
 using Dial.Dialux.Classlib.Interfaces;
 using Dial.Dialux.GeometryBase.GeometryManager;
 using Dial.Dialux.GeometryRepresentationParams;
+using Dial.Dialux.GeometryRepresentationParams.Interfaces;
 using Dial.Dialux.ModuleManager.Interfaces;
 using Dial.Dialux.ModuleManager.Interfaces.Mediator;
 using Dial.Dialux.NormData.Factory;
@@ -42,14 +45,27 @@ internal static class Program
     private static int Main(string[] args)
     {
         if ((args.Length != 4 || args[0] != "create") &&
+            (args.Length != 6 || args[0] != "create-dwg") &&
+            (args.Length != 5 || args[0] != "probe-dwg-scale") &&
             (args.Length != 3 || args[0] is not ("self-test" or "slab-test" or "inspect")))
         {
-            Console.Error.WriteLine("Usage: DialuxIfcNativeHost create <model.json> <new-project.evo> <dialux-install> | self-test <new-project.evo> <dialux-install> | slab-test <new-project.evo> <dialux-install> | inspect <project.evo> <dialux-install>");
+            Console.Error.WriteLine("Usage: DialuxIfcNativeHost create <model.json> <new-project.evo> <dialux-install> | create-dwg <model.json> <drawing.dwg> <new-project.evo> <dialux-install> <scale-unit> | probe-dwg-scale <model.json> <drawing.dwg> <dialux-install> <scale-unit> | self-test <new-project.evo> <dialux-install> | slab-test <new-project.evo> <dialux-install> | inspect <project.evo> <dialux-install>");
             return 2;
         }
 
-        string install = Path.GetFullPath(args[0] == "create" ? args[3] : args[2]);
-        string output = Path.GetFullPath(args[0] == "create" ? args[2] : args[1]);
+        string install = Path.GetFullPath(args[0] switch
+        {
+            "create" => args[3],
+            "create-dwg" => args[4],
+            "probe-dwg-scale" => args[3],
+            _ => args[2]
+        });
+        string output = Path.GetFullPath(args[0] switch
+        {
+            "create" => args[2],
+            "create-dwg" => args[3],
+            _ => args[1]
+        });
         try
         {
             ConfigureAssemblyResolution(install);
@@ -61,12 +77,27 @@ internal static class Program
                 return 0;
             }
 
+            if (args[0] == "probe-dwg-scale")
+            {
+                ModelPlan probePlan = ModelPlan.Read(args[1]);
+                NativeModelBuilder.Build(host, probePlan);
+                double scaleFactor = NativeDrawingImporter.Import(
+                    host,
+                    args[2],
+                    args[4],
+                    probePlan.Storeys[0].Name);
+                Console.WriteLine(JsonSerializer.Serialize(new { drawing_scale_factor = scaleFactor }));
+                return 0;
+            }
+
             if (args[0] == "slab-test")
                 NativeModelBuilder.BuildSlabProbe(host);
             else
             {
                 ModelPlan plan = args[0] == "self-test" ? ModelPlan.CreateExample() : ModelPlan.Read(args[1]);
                 NativeModelBuilder.Build(host, plan);
+                if (args[0] == "create-dwg")
+                    NativeDrawingImporter.Import(host, args[2], args[5], plan.Storeys[0].Name);
                 if (args[0] == "self-test")
                     NativeModelBuilder.AddTriangleMeshProbe(host);
             }
@@ -78,7 +109,7 @@ internal static class Program
         {
             while (error is TargetInvocationException { InnerException: not null } invocation)
                 error = invocation.InnerException!;
-            Console.Error.WriteLine($"{error.GetType().Name}: {error.Message}");
+            Console.Error.WriteLine(error);
             return 1;
         }
     }
@@ -110,6 +141,7 @@ internal sealed class ModelPlan
     public double WorkplaneM { get; init; } = 0.85;
     public required IReadOnlyList<StoreyPlan> Storeys { get; init; }
     public IReadOnlyList<NativeElementPlan> NativeElements { get; init; } = [];
+    public IReadOnlyList<Vector2D> BuildingContour { get; init; } = [];
 
     public static ModelPlan Read(string inputPath)
     {
@@ -119,6 +151,16 @@ internal sealed class ModelPlan
         JsonElement root = document.RootElement;
         var storeys = new List<StoreyPlan>();
         var nativeElements = new List<NativeElementPlan>();
+        var buildingContour = new List<Vector2D>();
+        if (root.TryGetProperty("building_contour", out JsonElement contour))
+        {
+            foreach (JsonElement point in contour.EnumerateArray())
+            {
+                if (point.GetArrayLength() != 2)
+                    throw new InvalidDataException("Building contour points must contain exactly two coordinates.");
+                buildingContour.Add(new Vector2D(point[0].GetDouble(), point[1].GetDouble()));
+            }
+        }
         foreach (JsonElement storey in root.GetProperty("storeys").EnumerateArray())
         {
             var rooms = new List<RoomPlan>();
@@ -155,12 +197,42 @@ internal sealed class ModelPlan
                     return new Vector3D(point[0].GetDouble(), point[1].GetDouble(), point[2].GetDouble());
                 }).ToArray());
             }
+            var materials = new List<NativeMaterialPlan>();
+            if (element.TryGetProperty("materials", out JsonElement materialElements))
+            {
+                foreach (JsonElement material in materialElements.EnumerateArray())
+                {
+                    var color = material.GetProperty("diffuse_rgb").EnumerateArray()
+                        .Select(component => component.GetDouble()).ToArray();
+                    if (color.Length != 3 || color.Any(component => !double.IsFinite(component) || component is < 0 or > 1))
+                        throw new InvalidDataException("Native IFC material colors must contain three values in [0, 1].");
+                    double transparency = material.GetProperty("transparency").GetDouble();
+                    double ior = material.GetProperty("index_of_refraction").GetDouble();
+                    if (!double.IsFinite(transparency) || transparency is < 0 or > 1 ||
+                        !double.IsFinite(ior) || ior <= 0)
+                        throw new InvalidDataException("Native IFC material transparency or index of refraction is invalid.");
+                    materials.Add(new NativeMaterialPlan(
+                        material.GetProperty("name").GetString() ?? "IFC material",
+                        color,
+                        transparency,
+                        ior));
+                }
+            }
+            var triangleMaterialIds = element.TryGetProperty("triangle_material_ids", out JsonElement materialIds)
+                ? materialIds.EnumerateArray().Select(item => item.GetInt32()).ToArray()
+                : [];
+            if (materials.Count > 0 &&
+                (triangleMaterialIds.Length != triangles.Count ||
+                    triangleMaterialIds.Any(materialId => materialId < 0 || materialId >= materials.Count)))
+                throw new InvalidDataException("Native IFC mesh material assignments do not match its triangles.");
             nativeElements.Add(new NativeElementPlan(
                 element.GetProperty("name").GetString() ?? "IFC element",
                 element.GetProperty("storey").GetString() ?? "",
                 element.GetProperty("ifc_global_id").GetString() ?? "",
                 element.GetProperty("ifc_type").GetString() ?? "IfcProduct",
-                triangles));
+                triangles,
+                materials,
+                triangleMaterialIds));
         }
 
         return new ModelPlan
@@ -182,7 +254,8 @@ internal sealed class ModelPlan
                 ? workplane.GetDouble()
                 : 0.85,
             Storeys = storeys,
-            NativeElements = nativeElements
+            NativeElements = nativeElements,
+            BuildingContour = buildingContour
         };
     }
 
@@ -209,7 +282,15 @@ internal sealed class ModelPlan
 internal sealed record SitePlan(string Location, double? LatitudeDegrees, double? LongitudeDegrees);
 internal sealed record StoreyPlan(string Name, double ElevationM, double HeightM, IReadOnlyList<RoomPlan> Rooms);
 internal sealed record RoomPlan(string Name, IReadOnlyList<Vector2D> Contour);
-internal sealed record NativeElementPlan(string Name, string Storey, string IfcGlobalId, string IfcType, IReadOnlyList<Vector3D[]> Triangles);
+internal sealed record NativeElementPlan(
+    string Name,
+    string Storey,
+    string IfcGlobalId,
+    string IfcType,
+    IReadOnlyList<Vector3D[]> Triangles,
+    IReadOnlyList<NativeMaterialPlan> Materials,
+    IReadOnlyList<int> TriangleMaterialIds);
+internal sealed record NativeMaterialPlan(string Name, IReadOnlyList<double> DiffuseRgb, double Transparency, double IndexOfRefraction);
 
 internal sealed class NativeHost : IDisposable
 {
@@ -221,6 +302,7 @@ internal sealed class NativeHost : IDisposable
     public required InMemorySettingsStore SettingsStore { get; init; }
     public required StringResourceLookup Strings { get; init; }
     public required FilePathProvider Paths { get; init; }
+    public required string InstallDirectory { get; init; }
     public required object LogInitializer { get; init; }
     public required nint ResultsManager { get; init; }
 
@@ -325,6 +407,7 @@ internal sealed class NativeHost : IDisposable
             SettingsStore = settingsStore,
             Strings = resources,
             Paths = paths,
+            InstallDirectory = install,
             LogInitializer = log,
             ResultsManager = results
         };
@@ -346,6 +429,284 @@ internal sealed class NativeHost : IDisposable
             try { Dial.Dialux.ModuleManager.ModuleManager.Instance.DeinitializeModules(); }
             finally { LogInitializer.GetType().GetMethod("End")!.Invoke(LogInitializer, null); }
         }
+    }
+}
+
+internal static class NativeDrawingImporter
+{
+    public static double Import(NativeHost host, string drawingPath, string scaleUnit, string storeyName)
+    {
+        string fullPath = Path.GetFullPath(drawingPath);
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("The source CAD drawing does not exist.", fullPath);
+
+        Assembly assembly = Assembly.LoadFrom(Path.Combine(host.InstallDirectory, "Dialux.ImportDwg.dll"));
+        Type importerType = assembly.GetType(
+            "Dial.Dialux.ImportDwg.DWG.DwgDrawingImport",
+            throwOnError: true)!;
+        object debugSettings = Activator.CreateInstance(
+            typeof(DebugSettings),
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            args: [host.Settings, host.SettingsStore, host.Paths],
+            culture: null)
+            ?? throw new InvalidOperationException("Could not initialize DIALux CAD import settings.");
+        object importer = Activator.CreateInstance(
+            importerType,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            args:
+            [
+                host.ProjectModule.ProjectMgr,
+                host.ProjectModule.ObjectMgr,
+                host.ProjectModule.GeometryMgr,
+                host.ProjectModule.ProjectMgr.ProgressMgr,
+                debugSettings
+            ],
+            culture: null)
+            ?? throw new InvalidOperationException("Could not initialize the DIALux CAD drawing importer.");
+
+        object moduleManager = Dial.Dialux.ModuleManager.ModuleManager.Instance
+            ?? throw new InvalidOperationException("The DIALux module manager is not initialized.");
+        object userLogModule = CreateUserLogModule(host);
+        ((Dial.Dialux.ModuleManager.ModuleManager)moduleManager).RegisterModule(
+            (IModule)userLogModule,
+            ModuleOrder.InteractionUserLog);
+        importerType.GetMethod(
+            "DelayedInitImpl",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .Invoke(importer, [moduleManager]);
+
+        IStorey storey = host.ProjectModule.ProjectMgr.Project!.Sites
+            .SelectMany(site => site.Buildings)
+            .SelectMany(building => building.Storeys)
+            .Single(candidate => candidate.ObjectName == storeyName);
+        importerType.GetProperty("ViewContext")!.SetValue(importer, storey);
+
+        object configuration = FindProperty(importerType, "DwgImportConfiguration")?.GetValue(importer)
+            ?? throw new InvalidOperationException("The DIALux CAD importer returned no drawing configuration.");
+        PropertyInfo scaleProperty = FindProperty(configuration.GetType(), "ScaleUnit")
+            ?? throw new InvalidOperationException("The DIALux CAD importer has no source-unit setting.");
+        object scale = Enum.Parse(scaleProperty.PropertyType, scaleUnit, ignoreCase: true);
+        scaleProperty.SetValue(configuration, scale);
+
+        importerType.GetMethod("Add", [typeof(FileInfo)])!
+            .Invoke(importer, [new FileInfo(fullPath)]);
+        if (!(bool)(importerType.GetProperty("CanImport")!.GetValue(importer) ?? false))
+            throw new InvalidOperationException("DIALux rejected the selected CAD drawing.");
+
+        var importDiagnostics = new List<string>();
+        var diagnosticHandlers = new List<(EventInfo Event, Delegate Handler)>();
+        foreach (string eventName in new[] { "OnImportStarted", "OnImportProgress", "OnImportMessage", "OnImportAborted" })
+        {
+            EventInfo? diagnosticEvent = importerType.GetEvent(
+                eventName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (diagnosticEvent?.EventHandlerType is not Type diagnosticDelegateType)
+                continue;
+            Action<object?[]> diagnosticHandler = values =>
+            {
+                string message = $"{eventName}: {string.Join(" | ", values.Select(value => value?.ToString() ?? "null"))}";
+                importDiagnostics.Add(message);
+                Console.Error.WriteLine(message);
+            };
+            Delegate diagnosticHandlerDelegate = CreateEventHandler(diagnosticDelegateType, diagnosticHandler);
+            diagnosticEvent.AddEventHandler(importer, diagnosticHandlerDelegate);
+            diagnosticHandlers.Add((diagnosticEvent, diagnosticHandlerDelegate));
+        }
+
+        object? importResult;
+        try
+        {
+            importResult = importerType.GetMethod("StartImport")!.Invoke(importer, null);
+        }
+        finally
+        {
+            foreach ((EventInfo diagnosticEvent, Delegate diagnosticHandler) in diagnosticHandlers)
+                diagnosticEvent.RemoveEventHandler(importer, diagnosticHandler);
+        }
+        if (importResult is not bool succeeded || !succeeded)
+            throw new InvalidOperationException(
+                "DIALux rejected or could not import the source CAD drawing."
+                + (importDiagnostics.Count == 0 ? "" : $" Importer messages: {string.Join("; ", importDiagnostics.TakeLast(8))}"));
+
+        int drawingCount = storey.ContainedDrawings.Count();
+        if (drawingCount == 0)
+            throw new InvalidOperationException("DIALux reported a successful CAD import but created no drawing in the project.");
+        foreach (object drawing in storey.ContainedDrawings)
+        {
+            object? prototype = ReadProperty(drawing, "Prototype") ?? ReadProperty(drawing, "DrawingPrototype");
+            if (prototype is not null)
+            {
+                PropertyInfo? saveInProject = FindProperty(prototype.GetType(), "SaveFileInProject");
+                if (saveInProject?.CanWrite == true)
+                    saveInProject.SetValue(prototype, true);
+            }
+        }
+        object importedPrototype = ReadProperty(storey.ContainedDrawings.Single(), "Prototype")
+            ?? ReadProperty(storey.ContainedDrawings.Single(), "DrawingPrototype")
+            ?? throw new InvalidOperationException("The imported CAD drawing has no native prototype.");
+        return ReadUniformScale(importedPrototype);
+    }
+
+    public static object? ReadProperty(object target, string propertyName) =>
+        FindProperty(target.GetType(), propertyName)?.GetValue(target);
+
+    public static double ReadUniformScale(object prototype)
+    {
+        object scale = ReadProperty(prototype, "Scale")
+            ?? throw new InvalidOperationException("The imported CAD drawing has no scale value.");
+        double x = ReadScaleComponent(scale, "X");
+        double y = ReadScaleComponent(scale, "Y");
+        double z = ReadScaleComponent(scale, "Z");
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z) ||
+            x <= 0 || Math.Abs(x - y) > 1e-9 || Math.Abs(x - z) > 1e-9)
+            throw new InvalidDataException(
+                $"The imported CAD drawing has a non-uniform or invalid scale: {scale}.");
+        return x;
+    }
+
+    private static double ReadScaleComponent(object scale, string component)
+    {
+        object? value = ReadProperty(scale, component);
+        if (value is null)
+            throw new InvalidOperationException(
+                $"The imported CAD drawing scale has no {component} component.");
+        return Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static Delegate CreateEventHandler(Type delegateType, Action<object?[]> callback)
+    {
+        ParameterExpression[] eventParameters = delegateType.GetMethod("Invoke")!
+            .GetParameters()
+            .Select(parameter => LinqExpression.Parameter(parameter.ParameterType, parameter.Name))
+            .ToArray();
+        MethodInfo callbackMethod = typeof(Action<object?[]>).GetMethod("Invoke")!;
+        LinqExpression callbackBody = LinqExpression.Call(
+            LinqExpression.Constant(callback),
+            callbackMethod,
+            LinqExpression.NewArrayInit(
+                typeof(object),
+                eventParameters.Select(parameter =>
+                    LinqExpression.Convert(parameter, typeof(object)))));
+        return LinqExpression.Lambda(delegateType, callbackBody, eventParameters).Compile();
+    }
+
+    private static PropertyInfo? FindProperty(Type type, string propertyName)
+    {
+        IEnumerable<Type> types = type.GetInterfaces().Append(type);
+        foreach (Type candidate in types)
+        {
+            PropertyInfo? property = candidate.GetProperty(
+                propertyName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (property is not null)
+                return property;
+        }
+        return null;
+    }
+
+    private static object CreateUserLogModule(NativeHost host)
+    {
+        Assembly userLogAssembly = Assembly.LoadFrom(Path.Combine(host.InstallDirectory, "Dialux.InteractionUserLog.dll"));
+        Assembly interactionAssembly = Assembly.LoadFrom(Path.Combine(host.InstallDirectory, "Dialux.Interaction.Factory.dll"));
+        Assembly dialogAssembly = Assembly.LoadFrom(Path.Combine(host.InstallDirectory, "Dialux.InteractionGui.Interfaces.dll"));
+        Type dispatcherType = host.Settings.GetType().Assembly.GetType("Dial.Dialux.App.Core.Dispatcher", true)!;
+        object dispatcher = Activator.CreateInstance(
+            dispatcherType,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            args: [Application.Current.Dispatcher],
+            culture: null)
+            ?? throw new InvalidOperationException("Could not initialize DIALux's UI dispatcher.");
+        Type userLogManagerType = userLogAssembly.GetType(
+            "Dial.Dialux.InteractionUserLog.UserLogManager",
+            throwOnError: true)!;
+        object userLogManager = Activator.CreateInstance(
+            userLogManagerType,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            args: [dispatcher, host.Settings, host.Paths, host.Strings],
+            culture: null)
+            ?? throw new InvalidOperationException("Could not initialize DIALux's user-log manager.");
+
+        Type dialogRequestType = dialogAssembly.GetType(
+            "Dial.Dialux.InteractionGui.Interfaces.IDialogRequestMessage",
+            throwOnError: true)!;
+        object dialogPublisher = Activator.CreateInstance(
+            typeof(Mediator<>).MakeGenericType(dialogRequestType))
+            ?? throw new InvalidOperationException("Could not initialize the DIALux dialog-request publisher.");
+        Type actionFactoryType = userLogAssembly.GetType(
+            "Dial.Dialux.InteractionUserLog.UserLogActionFactory",
+            throwOnError: true)!;
+        Assembly projectStatusAssembly = Assembly.LoadFrom(Path.Combine(
+            host.InstallDirectory,
+            "Dialux.InteractionProjectHandling.Interfaces.dll"));
+        Assembly projectDataAssembly = Assembly.LoadFrom(Path.Combine(
+            host.InstallDirectory,
+            "Dialux.ProjectData.Interfaces.dll"));
+        object actionFactory = Activator.CreateInstance(
+            actionFactoryType,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            args:
+            [
+                NoOpInterfaceProxy.Create(projectStatusAssembly.GetType(
+                    "Dial.Dialux.InteractionProjectHandling.Interfaces.IProjectStatus",
+                    throwOnError: true)!),
+                NoOpInterfaceProxy.Create(dialogAssembly.GetType(
+                    "Dial.Dialux.InteractionGui.Interfaces.IUndoManager",
+                    throwOnError: true)!),
+                NoOpInterfaceProxy.Create(projectDataAssembly.GetType(
+                    "Dial.Dialux.ProjectData.Interfaces.Management.IChangeManager",
+                    throwOnError: true)!),
+                host.ProjectModule.ObjectMgr,
+                host.ProjectModule.ProjectMgr,
+                userLogManager,
+                host.Strings,
+                dialogPublisher
+            ],
+            culture: null)
+            ?? throw new InvalidOperationException("Could not initialize DIALux's user-log action factory.");
+
+        Type userLogModuleType = interactionAssembly.GetType(
+            "Dial.Dialux.Interaction.Factory.Modules.InteractionUserLogModule",
+            throwOnError: true)!;
+        return Activator.CreateInstance(
+            userLogModuleType,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            args: [userLogManager, actionFactory],
+            culture: null)
+            ?? throw new InvalidOperationException("Could not initialize the DIALux drawing-import log module.");
+    }
+}
+
+public class NoOpInterfaceProxy : DispatchProxy
+{
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        if (targetMethod is null || targetMethod.ReturnType == typeof(void))
+            return null;
+        Type returnType = targetMethod.ReturnType;
+        if (returnType.IsValueType)
+            return Activator.CreateInstance(returnType);
+        if (returnType == typeof(Task))
+            return Task.CompletedTask;
+        return null;
+    }
+
+    public static object Create(Type interfaceType)
+    {
+        MethodInfo createProxy = typeof(DispatchProxy).GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Single(method =>
+                method.Name == "Create" &&
+                method.IsGenericMethodDefinition &&
+                method.GetGenericArguments().Length == 2 &&
+                method.GetParameters().Length == 0);
+        return createProxy.MakeGenericMethod(interfaceType, typeof(NoOpInterfaceProxy))
+            .Invoke(null, null)
+            ?? throw new InvalidOperationException($"Could not create a DIALux proxy for '{interfaceType.FullName}'.");
     }
 }
 
@@ -480,25 +841,63 @@ internal static class NativeModelBuilder
             site.Longitude = longitude * Math.PI / 180.0;
         site.TimeZone ??= TimeZoneInfo.Local;
 
-        IBuilding building = host.Services.SpatialStructureOperations.CreateEmptyBuilding(
-            site,
-            CoordSys3D.Default,
-            plan.ProjectName)
-            ?? throw new InvalidOperationException("DIALux did not create the native building.");
+        IBuilding building;
+        if (plan.BuildingContour.Count >= 3)
+        {
+            if (plan.Storeys.Count != 1)
+                throw new InvalidDataException("A CAD building outline currently supports one imported floor plan.");
+            const double floorSlabThickness = 0.2;
+            building = host.Services.SpatialStructureOperations.CreateBuildingWithMultipleStoreys(
+                site,
+                CoordSys3D.Default,
+                plan.BuildingContour,
+                storeyCount: 1,
+                buildingHeight: plan.Storeys[0].HeightM + floorSlabThickness,
+                floorSlabThickness,
+                UserDefaultMaterials.DefaultCeilingMaterial,
+                UserDefaultMaterials.DefaultWallMaterial,
+                UserDefaultMaterials.DefaultFloorMaterial)
+                ?? throw new InvalidOperationException("DIALux did not create the CAD building shell.");
+        }
+        else
+        {
+            building = host.Services.SpatialStructureOperations.CreateEmptyBuilding(
+                site,
+                CoordSys3D.Default,
+                plan.ProjectName)
+                ?? throw new InvalidOperationException("DIALux did not create the native building.");
+        }
+        building.ObjectName = plan.ProjectName;
         ICommonUtilisationProfileData profile = host.NormModule.NormDataService.GetSiteUtilisationProfile();
         var sourceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var materialCache = new Dictionary<string, MaterialParams>(StringComparer.Ordinal);
+        List<IStorey> generatedStoreys = building.Storeys
+            .OrderBy(storey => storey.WorldCoordSys.Origin.Z)
+            .ToList();
+        int storeyIndex = 0;
         foreach (StoreyPlan storeyPlan in plan.Storeys.OrderBy(item => item.ElevationM))
         {
-            var storeyCoordinates = new CoordSys3D
+            IStorey storey;
+            if (plan.BuildingContour.Count >= 3)
             {
-                Origin = new Vector3D(0, 0, storeyPlan.ElevationM)
-            };
-            IStorey storey = host.Services.SpatialStructureOperations.CreateEmptyStorey(
-                building,
-                storeyPlan.HeightM,
-                storeyCoordinates,
-                storeyPlan.Name)
-                ?? throw new InvalidOperationException($"DIALux did not create storey '{storeyPlan.Name}'.");
+                if (storeyIndex >= generatedStoreys.Count)
+                    throw new InvalidOperationException("DIALux created fewer shell storeys than requested.");
+                storey = generatedStoreys[storeyIndex++];
+                storey.ObjectName = storeyPlan.Name;
+            }
+            else
+            {
+                var storeyCoordinates = new CoordSys3D
+                {
+                    Origin = new Vector3D(0, 0, storeyPlan.ElevationM)
+                };
+                storey = host.Services.SpatialStructureOperations.CreateEmptyStorey(
+                    building,
+                    storeyPlan.HeightM,
+                    storeyCoordinates,
+                    storeyPlan.Name)
+                    ?? throw new InvalidOperationException($"DIALux did not create storey '{storeyPlan.Name}'.");
+            }
 
             foreach (RoomPlan roomPlan in storeyPlan.Rooms)
             {
@@ -524,9 +923,16 @@ internal static class NativeModelBuilder
             }
             foreach (NativeElementPlan element in plan.NativeElements.Where(item => item.Storey == storeyPlan.Name))
             {
-                var surfaces = element.Triangles.Select(triangle =>
-                    (Dial.Dialux.GeometryRepresentationParams.Interfaces.ISurface3DParams)
-                    new Surface3DParams(triangle.ToList(), UserDefaultMaterials.DefaultWallMaterial)).ToList();
+                var surfaces = element.Triangles.Select((triangle, index) =>
+                {
+                    IMaterialParams material = element.Materials.Count == 0
+                        ? UserDefaultMaterials.DefaultWallMaterial
+                        : GetNativeMaterial(
+                            element.Materials[element.TriangleMaterialIds[index]],
+                            materialCache);
+                    return (Dial.Dialux.GeometryRepresentationParams.Interfaces.ISurface3DParams)
+                        new Surface3DParams(triangle.ToList(), material);
+                }).ToList();
                 var geometry = new Surface3DCollectionParams(surfaces);
                 Type paramsType = Type.GetType("Dial.Dialux.ProjectData.Utilities.InstanceProductParams, Dialux.ProjectData.Utilities", true)!;
                 object rawParams = Activator.CreateInstance(paramsType, typeof(IGenericGeometryElement), geometry)
@@ -552,11 +958,69 @@ internal static class NativeModelBuilder
                 height_m = storey.Height,
                 rooms = storey.Spaces.Select(space => space.ObjectName).ToArray(),
                 room_floor_elevations_m = storey.Spaces.Select(space => space.WorldCoordSys.Origin.Z).ToArray(),
-                contained_elements = storey.ContainedElements.Select(element => new
+                drawings = storey.ContainedDrawings.Select(drawing =>
                 {
-                    name = element.ObjectName,
-                    native_type = element.GetType().Name,
-                    is_generic_geometry = element is IGenericGeometryElement
+                    object? prototype = NativeDrawingImporter.ReadProperty(drawing, "Prototype")
+                        ?? NativeDrawingImporter.ReadProperty(drawing, "DrawingPrototype");
+                    return new
+                    {
+                        name = drawing.ObjectName,
+                        native_type = drawing.GetType().Name,
+                        file_name = prototype is null
+                            ? null
+                            : NativeDrawingImporter.ReadProperty(prototype, "FileName")?.ToString(),
+                        scale = prototype is null
+                            ? null
+                            : NativeDrawingImporter.ReadProperty(prototype, "Scale")?.ToString(),
+                        scale_factor = prototype is null
+                            ? (double?)null
+                            : NativeDrawingImporter.ReadUniformScale(prototype),
+                        actual_size = prototype is null
+                            ? null
+                            : NativeDrawingImporter.ReadProperty(prototype, "ActualSize")?.ToString(),
+                        saved_in_project = prototype is not null &&
+                            NativeDrawingImporter.ReadProperty(prototype, "SaveFileInProject") is bool embedded &&
+                            embedded
+                    };
+                }).ToArray(),
+                contained_elements = storey.ContainedElements.Select(element =>
+                {
+                    var representation = (element as IGenericGeometryElement)?.RepresentationItem;
+                    var surfaces = representation?.AllSurfacesRecursive.ToArray() ?? [];
+                    var bounds = representation is null
+                        ? default
+                        : representation.GetBoundingBox(CoordSys3D.Default, false);
+                    return new
+                    {
+                        name = element.ObjectName,
+                        native_type = element.GetType().Name,
+                        is_generic_geometry = element is IGenericGeometryElement,
+                        triangle_count = surfaces.Sum(surface => Math.Max(0, surface.OuterPoints.Count() - 2)),
+                        materials = surfaces
+                            .GroupBy(surface => surface.Material?.InternalName ?? "")
+                            .Select(group =>
+                            {
+                                object? material = group.First().Material;
+                                object? transparency = material?.GetType()
+                                    .GetProperty("Transparency", BindingFlags.Public | BindingFlags.Instance)
+                                    ?.GetValue(material);
+                                return new
+                                {
+                                    name = group.Key,
+                                    triangle_count = group.Sum(surface => Math.Max(0, surface.OuterPoints.Count() - 2)),
+                                    transparency = transparency is null ? (double?)null : Convert.ToDouble(transparency),
+                                    material_type = material?.GetType().Name
+                                };
+                            })
+                            .ToArray(),
+                        world_bounds_m = bounds is null || bounds.IsEmpty
+                            ? null
+                            : new
+                            {
+                                min = new[] { bounds.MinPoint.X, bounds.MinPoint.Y, bounds.MinPoint.Z },
+                                max = new[] { bounds.MaxPoint.X, bounds.MaxPoint.Y, bounds.MaxPoint.Z }
+                            }
+                    };
                 }).ToArray(),
                 storey_elements = storey.StoreyElements.Select(element => new
                 {
@@ -607,12 +1071,37 @@ internal static class NativeModelBuilder
                     .Sum(storey => storey.StoreyElements.Sum(element => element.Contours.Count())),
                 floor_slab_count = site.Buildings.SelectMany(building => building.Storeys).Sum(storey => storey.Floors.Count()),
                 ceiling_slab_count = site.Buildings.SelectMany(building => building.Storeys).Sum(storey => storey.Ceilings.Count()),
+                drawing_count = site.Buildings.SelectMany(building => building.Storeys).Sum(storey => storey.ContainedDrawings.Count()),
                 room_opening_count = site.Buildings.SelectMany(building => building.Storeys).SelectMany(storey => storey.Spaces)
                     .Sum(space => space.ContainedBuildingOpenings.Count())
             },
             time_zone_id = site.TimeZone.Id,
             buildings
         };
+    }
+
+    private static MaterialParams GetNativeMaterial(
+        NativeMaterialPlan material,
+        IDictionary<string, MaterialParams> cache)
+    {
+        if (cache.TryGetValue(material.Name, out MaterialParams? cached))
+            return cached;
+        var color = new RgbColor(
+            (float)material.DiffuseRgb[0],
+            (float)material.DiffuseRgb[1],
+            (float)material.DiffuseRgb[2]);
+        MaterialParams created = material.Transparency > 0.001
+            ? MaterialParams.CreateTransparent(
+                false,
+                material.Name,
+                material.Name,
+                false,
+                color,
+                (float)material.Transparency,
+                (float)material.IndexOfRefraction)
+            : MaterialParams.CreatePlastic(false, material.Name, material.Name, false, 0.5f, color);
+        cache.Add(material.Name, created);
+        return created;
     }
 
     private static void Validate(ModelPlan plan)

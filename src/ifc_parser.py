@@ -362,6 +362,9 @@ class IfcModelInspector:
             ("DISABLE_OPENING_SUBTRACTIONS", False),
             ("CONVERT_BACK_UNITS", True),
             ("APPLY_DEFAULT_MATERIALS", True),
+            ("MESHER_LINEAR_DEFLECTION", 0.001),
+            ("MESHER_ANGULAR_DEFLECTION", 0.1),
+            ("CIRCLE_SEGMENTS", 24),
         )
         for setting_name, value in options:
             setting = getattr(settings, setting_name, None)

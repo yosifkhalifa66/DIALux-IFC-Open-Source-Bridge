@@ -3,3 +3,4 @@ customtkinter==6.0.0
 tkinterdnd2==0.7.0
 psutil==7.2.2
 shapely==2.2.0
+ezdxf>=1.4,<2

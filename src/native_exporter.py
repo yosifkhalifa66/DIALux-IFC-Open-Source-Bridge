@@ -20,6 +20,7 @@ import ifcopenshell.geom
 from .coordinate_transform import CoordinateTransform
 from .dialux_bridge import find_dialux_executable
 from .ifc_parser import IfcModelInspector
+from .obj_exporter import DialuxObjExporter
 from .utils import logger
 
 ProgressCallback = Callable[[float, str], None]
@@ -27,13 +28,16 @@ NATIVE_HOST_NAME = "DialuxIfcNativeHost.exe"
 
 
 def build_native_model_plan(
-    inspector: IfcModelInspector,
+    inspector: IfcModelInspector | None,
     room_records: list[dict[str, Any]],
     *,
     coordinate_transform: CoordinateTransform | None = None,
     geometry_origin_m: tuple[float, float, float] | None = None,
     workplane_m: float = 0.85,
     include_native_geometry: bool = True,
+    project_name: str | None = None,
+    site_info: dict[str, Any] | None = None,
+    building_contour_m: list[tuple[float, float]] | None = None,
     progress_callback: ProgressCallback | None = None,
     cancel_event: threading.Event | None = None,
 ) -> dict[str, Any]:
@@ -49,6 +53,16 @@ def build_native_model_plan(
         coordinate_transform = CoordinateTransform(
             origin_offset_m=tuple(float(value) for value in origin)
         )
+    building_contour = []
+    if building_contour_m:
+        if len(building_contour_m) < 3:
+            raise ValueError("A native building outline requires at least three contour points.")
+        building_contour = [
+            list(coordinate_transform.to_project_xy((float(point[0]), float(point[1]))))
+            for point in building_contour_m
+        ]
+        if any(not math.isfinite(value) for point in building_contour for value in point):
+            raise ValueError("The native building outline contains non-finite coordinates.")
 
     room_records = canonicalize_room_storey_assignments(room_records)
     grouped: dict[str, list[dict[str, Any]]] = {}
@@ -99,11 +113,6 @@ def build_native_model_plan(
                 elevation,
             )
         height = statistics.median(room_heights)
-        if height <= workplane_m:
-            raise ValueError(
-                f"Storey '{name}' has a room height of {height:.3f} m, "
-                f"not above the configured {workplane_m:.3f} m workplane."
-            )
 
         native_rooms = []
         for index, room in enumerate(rooms, start=1):
@@ -147,11 +156,24 @@ def build_native_model_plan(
                 ),
                 "elevation_basis": "room geometry",
                 "height_m": height,
+                "height_basis": "median_room_geometry",
                 "rooms": native_rooms,
             }
         )
 
     storeys.sort(key=lambda storey: (storey["elevation_m"], storey["name"].casefold()))
+    for index, storey in enumerate(storeys[:-1]):
+        next_elevation = storeys[index + 1]["elevation_m"]
+        floor_gap = next_elevation - storey["elevation_m"]
+        if floor_gap > 0.05:
+            storey["height_m"] = floor_gap
+            storey["height_basis"] = "next_selected_storey_floor"
+    for storey in storeys:
+        if storey["height_m"] <= workplane_m:
+            raise ValueError(
+                f"Storey '{storey['name']}' has a height of {storey['height_m']:.3f} m, "
+                f"not above the configured {workplane_m:.3f} m workplane."
+            )
     used_room_names: set[str] = set()
     for storey in storeys:
         for room in storey["rooms"]:
@@ -166,13 +188,25 @@ def build_native_model_plan(
     native_elements: list[dict[str, Any]] = []
     native_geometry_warnings: list[str] = []
     if include_native_geometry:
+        if inspector is None:
+            raise ValueError("Native IFC meshes require an IFC model inspector.")
         native_elements, native_geometry_warnings = _build_native_elements(
             inspector, storeys, coordinate_transform,
             progress_callback=progress_callback, cancel_event=cancel_event,
         )
     return {
-        "project_name": str(inspector.project_name or "IFC Building").strip() or "IFC Building",
-        "site": _ifc_site_info(inspector),
+        "project_name": str(
+            project_name or (inspector.project_name if inspector is not None else "DIALux Building")
+        ).strip() or "DIALux Building",
+        "site": site_info or (
+            _ifc_site_info(inspector)
+            if inspector is not None
+            else {
+                "location": "CAD import location",
+                "latitude_degrees": None,
+                "longitude_degrees": None,
+            }
+        ),
         "workplane_m": workplane_m,
         "coordinate_transform": coordinate_transform.to_metadata(),
         "geometry_warnings": [
@@ -182,6 +216,7 @@ def build_native_model_plan(
         ],
         "native_geometry_warnings": native_geometry_warnings,
         "native_elements": native_elements,
+        "building_contour": building_contour,
         "storeys": storeys,
     }
 
@@ -199,19 +234,49 @@ def _build_native_elements(
     settings_factory = getattr(inspector, "get_tessellation_settings", None)
     if model is None or not callable(settings_factory):
         return [], []
-    selected_storeys = {storey["name"] for storey in storeys}
+    storey_elevations = {
+        storey["name"]: float(storey["elevation_m"])
+        for storey in storeys
+    }
+    selected_storeys = set(storey_elevations)
     settings = settings_factory()
+    material_resolver = DialuxObjExporter(inspector)
     result: list[dict[str, Any]] = []
     skipped: list[str] = []
+    missing_representations: list[str] = []
+    assignment_warnings: list[str] = []
     products = model.by_type("IfcProduct")
-    candidates = [
-        product for product in products
-        if not product.is_a("IfcSpace") and not product.is_a("IfcOpeningElement")
-        and inspector.element_to_storey.get(
+    candidates = []
+    for product in products:
+        if product.is_a("IfcSpace") or product.is_a("IfcOpeningElement"):
+            continue
+        if getattr(product, "Representation", None) is None:
+            global_id = str(getattr(product, "GlobalId", "") or f"step-{product.id()}")
+            assigned_storey = inspector.element_to_storey.get(global_id)
+            visually_important = any(
+                product.is_a(ifc_class)
+                for ifc_class in (
+                    "IfcWall",
+                    "IfcSlab",
+                    "IfcRoof",
+                    "IfcDoor",
+                    "IfcWindow",
+                    "IfcCurtainWall",
+                )
+            )
+            if visually_important and (
+                assigned_storey in selected_storeys
+                or assigned_storey in (None, "", "Unassigned")
+            ):
+                missing_representations.append(
+                    f"{product.is_a()} {global_id}: no IFC representation; the element cannot be rendered."
+                )
+            continue
+        assigned_storey = inspector.element_to_storey.get(
             str(getattr(product, "GlobalId", "") or f"step-{product.id()}")
-        ) in selected_storeys
-        and getattr(product, "Representation", None) is not None
-    ]
+        )
+        if assigned_storey in selected_storeys or assigned_storey in (None, "", "Unassigned"):
+            candidates.append(product)
     for product_index, product in enumerate(candidates, start=1):
         if cancel_event is not None and cancel_event.is_set():
             raise InterruptedError("Native IFC geometry conversion was cancelled.")
@@ -226,28 +291,116 @@ def _build_native_elements(
             shape = ifcopenshell.geom.create_shape(settings, product)
             vertices = shape.geometry.verts
             faces = shape.geometry.faces
+            if len(vertices) < 9 or len(vertices) % 3:
+                raise ValueError("tessellation returned incomplete vertex coordinates")
             if not faces or len(faces) % 3:
-                continue
+                raise ValueError("tessellation returned no complete triangles")
             points = [
                 transform.to_project_point_m(
                     tuple(float(vertices[index + axis]) * inspector.unit_scale_to_meters for axis in range(3))
                 )
                 for index in range(0, len(vertices), 3)
             ]
+            if storey_name not in selected_storeys:
+                base_z = min(point[2] for point in points)
+                distances = {
+                    name: abs(elevation - base_z)
+                    for name, elevation in storey_elevations.items()
+                }
+                nearest_distance = min(distances.values())
+                nearest_storeys = [
+                    name for name, distance in distances.items()
+                    if math.isclose(distance, nearest_distance, rel_tol=0.0, abs_tol=1e-6)
+                ]
+                if len(nearest_storeys) != 1:
+                    raise ValueError(
+                        "IFC storey is unassigned and geometry is equally close to multiple selected storeys"
+                    )
+                storey_name = nearest_storeys[0]
+                assignment_warnings.append(
+                    f"{product.is_a()} {guid}: IFC storey is unassigned; assigned to "
+                    f"'{storey_name}' by lowest geometry elevation."
+                )
+            if any(not math.isfinite(value) for point in points for value in point):
+                raise ValueError("tessellation returned non-finite coordinates")
+            if storey_name not in selected_storeys:
+                continue
+            native_points = [
+                (point[0], point[1], point[2] - storey_elevations[storey_name])
+                for point in points
+            ]
+            geometry_materials = getattr(shape.geometry, "materials", ()) or ()
+            face_material_ids = getattr(shape.geometry, "material_ids", ()) or ()
+            has_face_material_ids = len(face_material_ids) == len(faces) // 3
+            materials: list[dict[str, Any]] = []
+            material_indices: dict[int, int] = {}
+            triangle_material_ids: list[int] = []
+            material_triangle_counts: dict[str, int] = {}
+            fallback_material_id: int | None = None
             triangles = []
+            world_triangle_points = []
             for index in range(0, len(faces), 3):
                 tri_indices = [int(faces[index + axis]) for axis in range(3)]
                 if any(vertex < 0 or vertex >= len(points) for vertex in tri_indices):
                     raise ValueError("invalid tessellation face index")
-                triangles.append([points[vertex] for vertex in tri_indices])
+                triangle = [native_points[vertex] for vertex in tri_indices]
+                edge_a = tuple(triangle[1][axis] - triangle[0][axis] for axis in range(3))
+                edge_b = tuple(triangle[2][axis] - triangle[0][axis] for axis in range(3))
+                cross = (
+                    edge_a[1] * edge_b[2] - edge_a[2] * edge_b[1],
+                    edge_a[2] * edge_b[0] - edge_a[0] * edge_b[2],
+                    edge_a[0] * edge_b[1] - edge_a[1] * edge_b[0],
+                )
+                if sum(value * value for value in cross) <= 1e-24:
+                    raise ValueError("tessellation contains a degenerate triangle")
+                triangles.append(triangle)
+                world_triangle_points.extend(points[vertex] for vertex in tri_indices)
+                face_index = index // 3
+                style_index = int(face_material_ids[face_index]) if has_face_material_ids else -1
+                style = geometry_materials[style_index] if 0 <= style_index < len(geometry_materials) else None
+                if style is None:
+                    if fallback_material_id is None:
+                        material_name, definition = material_resolver._resolve_material(product, str(product.is_a()))
+                        fallback_material_id = len(materials)
+                        materials.append(_native_material_record(material_name, definition))
+                    material_id = fallback_material_id
+                else:
+                    material_id = material_indices.get(style_index, -1)
+                    if material_id < 0:
+                        material_name, definition = material_resolver._resolve_material(
+                            product,
+                            str(product.is_a()),
+                            style=style,
+                        )
+                        material_id = len(materials)
+                        material_indices[style_index] = material_id
+                        materials.append(_native_material_record(material_name, definition))
+                triangle_material_ids.append(material_id)
+                material_name = str(materials[material_id]["name"])
+                material_triangle_counts[material_name] = material_triangle_counts.get(material_name, 0) + 1
             if not triangles:
-                continue
+                raise ValueError("tessellation contains no valid triangles")
             raw_name = " ".join(str(getattr(product, "Name", None) or product.is_a()).split())
+            identity_suffix = f" [{guid[:72]}]"
+            display_name = f"{product.is_a()}: {raw_name}"
             result.append({
-                "name": f"{product.is_a()}: {raw_name}"[:80],
+                "name": display_name[: 80 - len(identity_suffix)].rstrip() + identity_suffix,
                 "storey": storey_name,
                 "ifc_global_id": guid,
                 "ifc_type": str(product.is_a()),
+                "triangle_count": len(triangles),
+                "materials": materials,
+                "triangle_material_ids": triangle_material_ids,
+                "material_triangle_counts": material_triangle_counts,
+                "bounds_m": {
+                    "min": [min(point[axis] for point in world_triangle_points) for axis in range(3)],
+                    "max": [max(point[axis] for point in world_triangle_points) for axis in range(3)],
+                },
+                "storey_assignment_basis": (
+                    "ifc_containment"
+                    if inspector.element_to_storey.get(guid) == storey_name
+                    else "lowest_geometry_elevation"
+                ),
                 "triangles": triangles,
             })
         except Exception as exc:
@@ -255,7 +408,29 @@ def _build_native_elements(
             skipped.append(f"{product.is_a()} {guid}: {reason}")
     if skipped:
         logger.warning("Could not tessellate %d IFC products for native geometry; first: %s", len(skipped), skipped[0])
-    return result, skipped
+    if missing_representations:
+        logger.warning(
+            "Found %d visually important IFC products without geometry representations; first: %s",
+            len(missing_representations),
+            missing_representations[0],
+        )
+    return result, skipped + missing_representations + assignment_warnings
+
+
+def _native_material_record(name: str, definition: dict[str, Any]) -> dict[str, Any]:
+    color = definition.get("Kd", (0.75, 0.75, 0.75))
+    if not isinstance(color, (tuple, list)) or len(color) != 3:
+        raise ValueError(f"IFC material '{name}' has an invalid base color.")
+    raw_diffuse = [float(channel) for channel in color]
+    opacity = float(definition.get("d", 1.0))
+    if not all(math.isfinite(channel) for channel in raw_diffuse) or not math.isfinite(opacity):
+        raise ValueError(f"IFC material '{name}' has non-finite color or opacity values.")
+    return {
+        "name": name,
+        "diffuse_rgb": [min(1.0, max(0.0, channel)) for channel in raw_diffuse],
+        "transparency": 1.0 - min(1.0, max(0.0, opacity)),
+        "index_of_refraction": 1.5,
+    }
 
 
 def canonicalize_room_storey_assignments(
@@ -378,12 +553,84 @@ class DialuxNativeProjectExporter:
         executable = find_dialux_executable()
         self.dialux_install = Path(dialux_install or (Path(executable).parent if executable else ""))
 
+    def probe_drawing_scale(
+        self,
+        source_file: str,
+        drawing_scale_unit: str,
+        *,
+        cancel_event: threading.Event | None = None,
+    ) -> float:
+        """Measure the scale DIALux actually applies before generating aligned geometry."""
+        if not self.host_path.is_file():
+            raise FileNotFoundError(
+                "The native DIALux adapter is missing. Rebuild or reinstall DIALux IFC Bridge "
+                "with its native helper."
+            )
+        if not self.dialux_install.is_dir() or not (self.dialux_install / "DIALux_x64.dll").is_file():
+            raise FileNotFoundError(
+                "A compatible DIALux evo installation was not found. The native project adapter "
+                "uses the DIALux assemblies already installed on this computer."
+            )
+        if not Path(source_file).is_file():
+            raise FileNotFoundError(f"The source CAD drawing does not exist: {source_file}")
+        if drawing_scale_unit not in {"Meter", "Millimeter", "Centimeter", "Foot", "Inch"}:
+            raise ValueError(f"Unsupported DIALux drawing scale unit: {drawing_scale_unit}")
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError("Native DIALux drawing-scale measurement was cancelled.")
+
+        probe_plan = {
+            "project_name": "CAD scale probe",
+            "site": {"location": "CAD scale probe", "latitude_degrees": None, "longitude_degrees": None},
+            "workplane_m": 0.85,
+            "building_contour": [[0, 0], [10, 0], [10, 10], [0, 10]],
+            "storeys": [{
+                "name": "Ground Floor",
+                "elevation_m": 0,
+                "height_m": 3,
+                "rooms": [{
+                    "name": "Scale probe room",
+                    "contour": [[1, 1], [2, 1], [2, 2], [1, 2]],
+                }],
+            }],
+        }
+        with tempfile.TemporaryDirectory(prefix="dialux-cad-scale-") as directory:
+            input_path = Path(directory) / "scale_probe.json"
+            input_path.write_text(
+                json.dumps(probe_plan, ensure_ascii=False, allow_nan=False),
+                encoding="utf-8",
+            )
+            result = self._read_json_result(self._run_host(
+                [
+                    "probe-dwg-scale",
+                    str(input_path),
+                    str(Path(source_file).resolve()),
+                    str(self.dialux_install),
+                    drawing_scale_unit,
+                ],
+                cancel_event,
+            ))
+        try:
+            scale_factor = float(result["drawing_scale_factor"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError("DIALux returned no usable CAD drawing scale.") from exc
+        if not math.isfinite(scale_factor) or scale_factor <= 0:
+            raise RuntimeError(f"DIALux returned an invalid CAD drawing scale: {scale_factor}.")
+        logger.info("DIALux applies a CAD drawing scale factor of %.9g", scale_factor)
+        return scale_factor
+
     def export(
         self,
-        inspector: IfcModelInspector,
+        inspector: IfcModelInspector | None,
         room_records: list[dict[str, Any]],
         output_evo_path: str,
         *,
+        source_file: str | None = None,
+        source_format: str = "IFC",
+        project_name: str | None = None,
+        site_info: dict[str, Any] | None = None,
+        drawing_scale_unit: str | None = None,
+        drawing_scale_factor: float | None = None,
+        building_contour_m: list[tuple[float, float]] | None = None,
         coordinate_transform: CoordinateTransform | None = None,
         geometry_origin_m: tuple[float, float, float] | None = None,
         workplane_m: float = 0.85,
@@ -406,6 +653,9 @@ class DialuxNativeProjectExporter:
             raise ValueError("The native DIALux project output must use the .evo extension.")
         if output_path.exists():
             raise FileExistsError(f"Refusing to overwrite an existing DIALux project: {output_path}")
+        source_path = source_file or (inspector.file_path if inspector is not None else None)
+        if not source_path:
+            raise ValueError("A source file is required for the native project audit.")
         room_audit_path = output_path.with_name(output_path.stem + "_room_audit.json")
         if room_audit_path.exists():
             raise FileExistsError(
@@ -421,9 +671,31 @@ class DialuxNativeProjectExporter:
             geometry_origin_m=geometry_origin_m,
             workplane_m=workplane_m,
             include_native_geometry=include_native_geometry,
+            project_name=project_name,
+            site_info=site_info,
+            building_contour_m=building_contour_m,
             progress_callback=progress_callback,
             cancel_event=cancel_event,
         )
+        if drawing_scale_unit is not None:
+            if not source_path or Path(source_path).suffix.casefold() not in {".dwg", ".dxf"}:
+                raise ValueError("Embedding a DIALux CAD drawing requires a DWG or DXF source file.")
+            if drawing_scale_unit not in {
+                "Meter",
+                "Millimeter",
+                "Centimeter",
+                "Foot",
+                "Inch",
+            }:
+                raise ValueError(f"Unsupported DIALux drawing scale unit: {drawing_scale_unit}")
+            plan["source_drawing"] = {
+                "file_name": Path(source_path).name,
+                "scale_unit": drawing_scale_unit,
+            }
+            if drawing_scale_factor is not None:
+                if not math.isfinite(drawing_scale_factor) or drawing_scale_factor <= 0:
+                    raise ValueError("The measured DIALux drawing scale factor must be positive and finite.")
+                plan["source_drawing"]["scale_factor"] = drawing_scale_factor
 
         token = uuid.uuid4().hex
         staged_project = output_path.with_name(f".{output_path.stem}.{token}.evo")
@@ -437,10 +709,23 @@ class DialuxNativeProjectExporter:
             with tempfile.TemporaryDirectory(prefix="dialux-ifc-native-") as directory:
                 input_path = Path(directory) / "native_model.json"
                 input_path.write_text(json.dumps(plan, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-                create_text = self._run_host(
-                    ["create", str(input_path), str(staged_project), str(self.dialux_install)],
-                    cancel_event,
-                )
+                if drawing_scale_unit is None:
+                    create_arguments = [
+                        "create",
+                        str(input_path),
+                        str(staged_project),
+                        str(self.dialux_install),
+                    ]
+                else:
+                    create_arguments = [
+                        "create-dwg",
+                        str(input_path),
+                        str(source_path),
+                        str(staged_project),
+                        str(self.dialux_install),
+                        drawing_scale_unit,
+                    ]
+                create_text = self._run_host(create_arguments, cancel_event)
                 create_readback = self._read_json_result(create_text)
                 if progress_callback:
                     progress_callback(0.7, "Reload-verifying the saved DIALux project...")
@@ -451,7 +736,15 @@ class DialuxNativeProjectExporter:
 
             readback = self._read_json_result(readback_text)
             storeys = self._verify_readback(plan, readback, create_readback=create_readback)
-            self._write_room_audit(staged_audit, inspector, output_path, plan, storeys)
+            self._write_room_audit(
+                staged_audit,
+                inspector,
+                output_path,
+                plan,
+                storeys,
+                source_file=source_path,
+                source_format=source_format,
+            )
 
             if output_path.exists() or room_audit_path.exists():
                 raise FileExistsError("The native project or room audit path was created by another process.")
@@ -477,8 +770,9 @@ class DialuxNativeProjectExporter:
                 "site": plan["site"],
                 "readback": readback,
                 "native_counts": readback.get("native_counts", {}),
-                "room_audit_path": str(room_audit_path),
+                "native_geometry_warnings": plan["native_geometry_warnings"],
                 "geometry_warnings": plan["geometry_warnings"],
+                "room_audit_path": str(room_audit_path),
             }
         except Exception:
             if project_committed and output_path.exists():
@@ -493,13 +787,53 @@ class DialuxNativeProjectExporter:
                 except OSError:
                     logger.warning("Could not remove incomplete native export artifact %s", temporary_path)
 
+    def export_room_records(
+        self,
+        source_file: str,
+        source_format: str,
+        project_name: str,
+        room_records: list[dict[str, Any]],
+        output_evo_path: str,
+        *,
+        workplane_m: float = 0.85,
+        building_contour_m: list[tuple[float, float]] | None = None,
+        drawing_scale_unit: str | None = None,
+        drawing_scale_factor: float | None = None,
+        progress_callback: ProgressCallback | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> dict[str, Any]:
+        """Create a verified native DIALux building from external room contours."""
+        return self.export(
+            None,
+            room_records,
+            output_evo_path,
+            source_file=source_file,
+            source_format=source_format,
+            project_name=project_name,
+            site_info={
+                "location": f"{source_format} import location",
+                "latitude_degrees": None,
+                "longitude_degrees": None,
+            },
+            building_contour_m=building_contour_m,
+            drawing_scale_unit=drawing_scale_unit,
+            drawing_scale_factor=drawing_scale_factor,
+            workplane_m=workplane_m,
+            include_native_geometry=False,
+            progress_callback=progress_callback,
+            cancel_event=cancel_event,
+        )
+
     @staticmethod
     def _write_room_audit(
         audit_path: Path,
-        inspector: IfcModelInspector,
+        inspector: IfcModelInspector | None,
         project_path: Path,
         plan: dict[str, Any],
         verified_storeys: list[dict[str, Any]],
+        *,
+        source_file: str | None = None,
+        source_format: str = "IFC",
     ) -> None:
         rooms = []
         for storey in plan["storeys"]:
@@ -518,10 +852,17 @@ class DialuxNativeProjectExporter:
                     }
                 )
         audit = {
-            "format": "DIALux IFC Bridge native room audit",
+            "format": (
+                "DIALux IFC Bridge native room audit"
+                if inspector is not None
+                else "DIALux Bridge native room audit"
+            ),
             "format_version": 1,
-            "source_file": inspector.file_path,
-            "source_schema": inspector.schema,
+            "source_file": source_file or (
+                inspector.file_path if inspector is not None else ""
+            ),
+            "source_format": source_format,
+            "source_schema": inspector.schema if inspector is not None else None,
             "native_project": str(project_path),
             "coordinate_transform": plan["coordinate_transform"],
             "verified_storeys": verified_storeys,
@@ -538,7 +879,9 @@ class DialuxNativeProjectExporter:
                         "ifc_type": element["ifc_type"],
                         "native_name": element["name"],
                         "native_storey": element["storey"],
+                        "storey_assignment_basis": element["storey_assignment_basis"],
                         "triangle_count": len(element["triangles"]),
+                        "material_triangle_counts": element["material_triangle_counts"],
                     }
                     for element in plan.get("native_elements", [])
                 ],
@@ -726,6 +1069,11 @@ class DialuxNativeProjectExporter:
                     f"Storey '{name}' reloaded at {saved['elevation_m']:.4f} m instead of "
                     f"{storey['elevation_m']:.4f} m."
                 )
+            if "height_m" not in saved or abs(float(saved["height_m"]) - storey["height_m"]) > 0.005:
+                raise RuntimeError(
+                    f"Storey '{name}' reloaded at height "
+                    f"{saved.get('height_m', 'unknown')} m instead of {storey['height_m']:.4f} m."
+                )
             actual_room_count = len(saved.get("rooms", []))
             expected_room_count = len(storey["rooms"])
             if actual_room_count != expected_room_count:
@@ -748,11 +1096,21 @@ class DialuxNativeProjectExporter:
                         f"associated with {boundary_spaces} spaces; expected at least "
                         f"{expected_room_count} contours and exactly {expected_room_count} spaces."
                     )
-            expected_mesh_count = sum(1 for element in plan.get("native_elements", []) if element["storey"] == name)
-            actual_mesh_count = sum(
-                1 for element in saved.get("contained_elements", [])
+            expected_meshes = [
+                element for element in plan.get("native_elements", [])
+                if element["storey"] == name
+            ]
+            expected_mesh_count = len(expected_meshes)
+            expected_mesh_names = [str(element.get("name") or "") for element in expected_meshes]
+            if any(not mesh_name for mesh_name in expected_mesh_names):
+                raise RuntimeError(f"Storey '{name}' contains a native IFC mesh without a stable identity name.")
+            if len(set(expected_mesh_names)) != len(expected_mesh_names):
+                raise RuntimeError(f"Storey '{name}' contains duplicate native IFC mesh identity names.")
+            actual_meshes = [
+                element for element in saved.get("contained_elements", [])
                 if element.get("is_generic_geometry") is True
-            )
+            ]
+            actual_mesh_count = len(actual_meshes)
             if actual_mesh_count != expected_mesh_count:
                 raise RuntimeError(
                     f"Storey '{name}' reloaded {actual_mesh_count} native IFC mesh elements; "
@@ -760,6 +1118,118 @@ class DialuxNativeProjectExporter:
                     f"{(create_readback or {}).get('native_counts', {}).get('generic_geometry_element_count', 'unknown')} "
                     "generic geometry elements."
                 )
+            expected_drawing = plan.get("source_drawing")
+            if expected_drawing:
+                actual_drawings = saved.get("drawings", [])
+                if not actual_drawings:
+                    raise RuntimeError(
+                        f"Storey '{name}' did not retain the imported CAD drawing after save/reload."
+                    )
+                expected_file = str(expected_drawing["file_name"]).casefold()
+                drawing_files = {
+                    str(drawing.get("file_name") or "").casefold()
+                    for drawing in actual_drawings
+                }
+                if expected_file not in drawing_files:
+                    raise RuntimeError(
+                        f"Storey '{name}' reloaded without the original CAD drawing "
+                        f"'{expected_drawing['file_name']}'."
+                    )
+                expected_scale = expected_drawing.get("scale_factor")
+                if expected_scale is not None:
+                    actual_scales = [
+                        float(drawing["scale_factor"])
+                        for drawing in actual_drawings
+                        if str(drawing.get("file_name") or "").casefold() == expected_file
+                        and drawing.get("scale_factor") is not None
+                    ]
+                    if not any(abs(scale - float(expected_scale)) <= 1e-9 for scale in actual_scales):
+                        raise RuntimeError(
+                            f"Storey '{name}' reloaded the CAD drawing at a different scale than "
+                            "the one used to generate room and shell geometry."
+                        )
+                if not any(drawing.get("saved_in_project") is True for drawing in actual_drawings):
+                    raise RuntimeError(
+                        f"Storey '{name}' did not embed the original CAD drawing in the DIALux project."
+                    )
+            actual_mesh_names = {
+                str(element.get("name") or "") for element in actual_meshes
+            }
+            missing_mesh_names = set(expected_mesh_names) - actual_mesh_names
+            if missing_mesh_names:
+                raise RuntimeError(
+                    f"Storey '{name}' is missing {len(missing_mesh_names)} native IFC mesh object(s) "
+                    "after save/reload; first missing identity: "
+                    f"'{sorted(missing_mesh_names)[0]}'."
+                )
+            actual_mesh_by_name = {
+                str(element.get("name") or ""): element for element in actual_meshes
+            }
+            for expected_mesh in expected_meshes:
+                mesh_name = str(expected_mesh["name"])
+                saved_mesh = actual_mesh_by_name[mesh_name]
+                expected_triangle_count = int(expected_mesh["triangle_count"])
+                actual_triangle_count = int(saved_mesh.get("triangle_count", -1))
+                if actual_triangle_count != expected_triangle_count:
+                    raise RuntimeError(
+                        f"Native IFC mesh '{mesh_name}' reloaded with {actual_triangle_count} triangles; "
+                        f"{expected_triangle_count} were requested."
+                    )
+                expected_bounds = expected_mesh["bounds_m"]
+                actual_bounds = saved_mesh.get("world_bounds_m")
+                if not isinstance(actual_bounds, dict):
+                    raise RuntimeError(
+                        f"Native IFC mesh '{mesh_name}' has no usable world-space bounds after save/reload."
+                    )
+                for bound in ("min", "max"):
+                    expected_point = expected_bounds[bound]
+                    actual_point = actual_bounds.get(bound)
+                    if (
+                        not isinstance(actual_point, list)
+                        or len(actual_point) != 3
+                        or any(
+                            abs(float(actual_point[axis]) - float(expected_point[axis])) > 0.005
+                            for axis in range(3)
+                        )
+                    ):
+                        raise RuntimeError(
+                            f"Native IFC mesh '{mesh_name}' reloaded with incorrect world-space "
+                            f"{bound} bounds."
+                        )
+                expected_material_counts = expected_mesh.get("material_triangle_counts", {})
+                if expected_material_counts:
+                    actual_materials = saved_mesh.get("materials")
+                    if not isinstance(actual_materials, list):
+                        raise RuntimeError(
+                            f"Native IFC mesh '{mesh_name}' has no material readback after save/reload."
+                        )
+                    actual_material_counts = {
+                        str(material.get("name") or ""): int(material.get("triangle_count", -1))
+                        for material in actual_materials
+                    }
+                    for material_name, expected_count in expected_material_counts.items():
+                        actual_count = actual_material_counts.get(material_name)
+                        if actual_count != expected_count:
+                            raise RuntimeError(
+                                f"Native IFC mesh '{mesh_name}' reloaded {actual_count} triangles with "
+                                f"material '{material_name}'; {expected_count} were requested."
+                            )
+                    actual_material_by_name = {
+                        str(material.get("name") or ""): material for material in actual_materials
+                    }
+                    for expected_material in expected_mesh["materials"]:
+                        saved_material = actual_material_by_name.get(expected_material["name"])
+                        actual_transparency = (
+                            saved_material.get("transparency") if saved_material else None
+                        )
+                        if (
+                            not isinstance(actual_transparency, (float, int))
+                            or abs(float(actual_transparency) - float(expected_material["transparency"])) > 0.01
+                        ):
+                            raise RuntimeError(
+                                f"Native IFC mesh '{mesh_name}' did not preserve transparency for "
+                                f"material '{expected_material['name']}'."
+                            )
             room_elevations = saved.get("room_floor_elevations_m")
             if room_elevations is not None and any(
                 abs(float(room_elevation) - storey["elevation_m"]) > 0.005
@@ -771,4 +1241,11 @@ class DialuxNativeProjectExporter:
                 )
             saved["source_elevation_m"] = storey["source_elevation_m"]
             saved["elevation_basis"] = storey["elevation_basis"]
+            saved["height_basis"] = storey["height_basis"]
+        if plan.get("building_contour"):
+            floor_count = int(readback.get("native_counts", {}).get("floor_slab_count", 0))
+            if floor_count < 1:
+                raise RuntimeError(
+                    "The saved CAD project has no native floor slab for its detected building outline."
+                )
         return actual

@@ -1,5 +1,25 @@
 # Verification status and remaining limits
 
+## v2.6 release verification
+
+- All 74 core unit tests pass.
+- Python source compilation and `git diff --check` pass.
+- The Windows application bundle and 2.6.0 Inno Setup installer compile successfully using the local DIALux evo 5.14.0.5 installation, .NET 8 SDK, and Inno Setup 6.
+- The project owner confirmed the GUI is satisfactory after the final UI changes.
+- Police Station CAD calibration yields 78 ground-floor and 73 first-floor candidate rooms; detected exterior outline areas are within 3% of the saved 1,562 m² reference. These counts and area measurements are not proof that all spaces were correctly reconstructed.
+- The supplied ARCH drawing is correctly calibrated to DIALux scale 0.1, but the current detector finds only two room candidates. Complete automatic room reconstruction remains unresolved.
+- A local Autodesk Customer Error Report log was reviewed. It contains workstation-specific paths and no DIALux IFC Bridge or AutoCAD Core Console executable reference, so the raw machine-specific log is excluded from the public release.
+
+## Open work after v2.6
+
+1. Improve and visually validate DWG/DXF room reconstruction, particularly on the supplied ARCH drawing; keep the CAD importer hidden from the desktop UI until this is reliable.
+2. Validate imported IFC appearance and native material behavior on additional representative models.
+3. Measure lighting parity using matched manual and generated DIALux runs.
+4. Install, launch, upgrade, and uninstall the setup executable on a clean supported Windows system.
+5. Review DIALux licensing and distribution terms and sign the installer before broad public distribution.
+
+## Historical v2.5 verification
+
 ## Verified in v2.5
 
 - All 57 unit tests pass with the supplied Python environment.
