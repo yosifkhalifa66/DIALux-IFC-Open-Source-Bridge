@@ -7,7 +7,8 @@
 - Adds a one-storey native `.evo` workflow embedding the original DWG/DXF, detected room contours, a contour-based exterior shell, and floor slab; verifies successful projects after save/reload.
 - Probes each source drawing in DIALux before extracting CAD geometry and aligns generated contours and previews to the scale DIALux actually applies; excludes identifiable nested ceiling/nonarchitectural layers from plan linework.
 - Offsets generated DWG/DXF contours by the source model-space lower-left extents to match DIALux's normalized CAD drawing origin; retains the original geometry grid phase so alignment does not alter room detection.
-- Sets a DIALux IFC Bridge icon on the Windows taskbar while preserving the existing small window icon and in-app logo; brands the installer and displays the author as "Eng. Yosif Khalifa".
+- Sets a DIALux IFC Bridge icon on the Windows taskbar while preserving the existing small window icon and in-app logo; keeps the installer icon generic and displays the author as "Eng. Yosif Khalifa".
+- Updates the everyday troubleshooting guide for v2.6, including the intentionally hidden DWG/DXF UI and current room-detection limitations.
 - Corrects native CAD import completion handling: DIALux `StartImport` is synchronous and reports success through its return value; it does not raise the declared finish event.
 - Compensates the generated building height for its 0.2 m floor slab so the configured 3.0 m room height survives native save/reload.
 - Adds configurable source units, room height, and minimum room area; reports when selected units disagree with the drawing header.

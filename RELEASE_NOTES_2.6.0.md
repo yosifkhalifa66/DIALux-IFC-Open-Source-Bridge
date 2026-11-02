@@ -6,8 +6,9 @@
 - Corrects native room height handling for the generated floor slab so configured room heights survive project save/reload.
 - Adds a DWG/DXF floor-plan backend that probes DIALux's effective drawing scale, aligns generated contours to DIALux's normalized drawing origin, filters identifiable non-plan layers, and can create a one-storey native EVO embedding the source drawing, detected rooms, estimated exterior shell, and slab.
 - Adds AutoCAD Core Console conversion for DWG and direct DXF input, along with configurable units, room height, minimum room area, and drawing-unit mismatch warnings.
-- Refreshes the interface theme and action bar, adds the author credit “Eng. Yosif Khalifa,” and applies custom taskbar branding without changing the in-app logo.
+- Refreshes the interface theme and action bar, adds the author credit “Eng. Yosif Khalifa,” applies custom taskbar branding without changing the in-app logo, and uses the generic Inno Setup installer icon.
 - Adds the `ezdxf` runtime dependency and updates the Windows application and installer packaging.
+- Updates the everyday troubleshooting guide for v2.6, including the intentionally hidden DWG/DXF UI and current room-detection limitations.
 
 ## Known limitations
 

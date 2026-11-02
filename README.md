@@ -51,6 +51,7 @@ The v2.5 baseline's native adapter self-test and 108-room IFC output were saved 
 
 ## Troubleshooting
 
+- See the [v2.6 Everyday Troubleshooting Guide](DIALux_IFC_Bridge_2.6_Troubleshooting_Guide.md) for user-focused diagnostics and the current DWG/DXF UI limitation.
 - If native project creation cannot find DIALux, install evo or set `DIALUX_INSTALL_DIR` during development/build.
 - If IFC geometry is invalid or unsupported, review the application log and the package status manifest; no deliverable should be assumed complete after a failure.
 - Include the relevant log and `package_status.json` when reporting a reproducible issue. Do not include proprietary IFC data unless permitted.

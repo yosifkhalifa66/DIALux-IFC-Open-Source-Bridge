@@ -1,14 +1,15 @@
-﻿# DIALux IFC Bridge 2.5 — Everyday Troubleshooting Guide
+# DIALux IFC Bridge 2.6 — Everyday Troubleshooting Guide
 
 **For lighting designers, electrical engineers, BIM coordinators, and other daily users**  
-Version: 2.5.0  
-Last updated: October 2026
+Version: 2.6.0 | Last updated: November 2026
 
 ## What this guide helps you do
 
 Use this guide when the Bridge cannot open an IFC, creates only some of the expected files, reports warnings, or produces a project that looks different from the source model. It is written for users of the application; it does not require Python, C#, or IFC programming knowledge.
 
-The Bridge prepares a DIALux evo project with native room spaces and IFC building geometry represented as generic mesh objects grouped by storey. It also creates an OBJ reference export and audit files. The native objects are not parametric DIALux walls, doors, windows, or luminaires. The Bridge does not infer verified surface reflectances, photometric data, or a finished lighting design from IFC.
+The Bridge prepares a DIALux evo project with native room spaces and IFC building geometry represented as generic mesh objects grouped by storey. It also creates an OBJ reference export and audit files. IFC mesh face colors and transparency are preserved, but the native objects are not parametric DIALux walls, doors, windows, or luminaires. The Bridge does not infer verified surface reflectances, photometric data, or a finished lighting design from IFC.
+
+Version 2.6 also contains an experimental DWG/DXF room-detection backend. CAD import is intentionally hidden from the desktop UI while room detection is refined; this release's normal user workflow is IFC-only. Do not expect to select or drag a DWG/DXF into the app.
 
 ## Start here: five-minute diagnosis
 
@@ -87,7 +88,7 @@ Rooms with holes in their footprint, invalid contours, or overlapping footprints
 
 **Try this:**
 
-- Install or repair a supported DIALux evo version using the official DIALux installer. The v2.5 native integration was developed against the DIALux evo 14 project-data assemblies; other versions may not expose the same compatible components.
+- Install or repair a supported DIALux evo version using the official DIALux installer. The native integration is built against the DIALux evo 5.14.0.5 project-data API; other versions may not expose compatible components.
 - Start DIALux evo once after installation, then close it and retry the Bridge.
 - If you installed the Bridge from an official package, repair/reinstall that package so its native host files are restored. Avoid downloading individual DLLs from third-party websites or copying assemblies between DIALux versions.
 - If this is a managed workstation, ask IT to confirm that the Bridge and DIALux folders are not blocked by endpoint security and that your account can read/write the output folder.
@@ -155,11 +156,17 @@ Rooms with holes in their footprint, invalid contours, or overlapping footprints
 
 **Try this:** Use the app’s **Diagnostics** tab to select **View App Log** or **Save Troubleshooting Bundle**. If a bundle cannot be saved, choose a local writable folder, ensure there is free disk space, and check Windows security software. The log is normally at `%TEMP%\DialuxIFCBridge\app.log`. If the app reports that no log exists, reproduce the issue once and try again.
 
+### 14. DWG/DXF import is missing from the app
+
+**What it means:** DWG/DXF import is intentionally not exposed in the v2.6 desktop interface. The backend remains in the source code, but room detection is not reliable enough for normal use.
+
+**What to do:** Use the IFC workflow in the app. Do not drag a DWG/DXF into the window or expect it to generate rooms or an exterior outline. For CAD work, continue in DIALux or AutoCAD manually until a later release makes the workflow available and sufficiently validated. The current CAD detector creates estimates, does not reconstruct interior walls, doors, windows, or multiple storeys, and finds only two room candidates in the supplied ARCH drawing.
+
 ## How to send a useful issue report
 
 From **Diagnostics**, save the troubleshooting bundle. Include these details in your report:
 
-- Bridge version (2.5.0), Windows version, and DIALux evo version.
+- Bridge version (2.6.0), Windows version, and DIALux evo version.
 - The exact error text and the stage shown in the app.
 - The package’s `package_status.json` and a list of files that were created or missing.
 - Steps to reproduce, including selected categories/storeys and room options.
@@ -176,6 +183,7 @@ IFC files may contain confidential client or project information. Do not attach 
 - **Wrong scale/alignment:** IFC unit, known dimensions, room/product placements, consistent options from one run.
 - **Clipboard warning:** outputs may still be valid; use File Explorer and import OBJ manually.
 - **Looks visually generic:** expected generic mesh representation; inspect and finish materials/lighting setup in DIALux.
+- **DWG/DXF option is missing:** intentional in v2.6; CAD detection remains experimental and hidden from the desktop UI.
 - **Unclear/repeatable failure:** save a troubleshooting bundle and include the status manifest and exact reproduction steps.
 
 ---
