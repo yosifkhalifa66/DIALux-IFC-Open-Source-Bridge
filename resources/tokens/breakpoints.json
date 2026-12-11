@@ -1,0 +1,20 @@
+{
+  "name": "dialux-ifc-bridge-breakpoints",
+  "version": "3.0.0",
+  "description": "Responsive breakpoints. Desktop-first with progressive enhancement for smaller screens.",
+  "tokens": {
+    "breakpoint": {
+      "xs": { "value": "480px", "type": "dimension", "description": "Mobile phones" },
+      "sm": { "value": "640px", "type": "dimension", "description": "Large phones, small tablets" },
+      "md": { "value": "768px", "type": "dimension", "description": "Tablets" },
+      "lg": { "value": "1024px", "type": "dimension", "description": "Small laptops" },
+      "xl": { "value": "1280px", "type": "dimension", "description": "Desktops" },
+      "2xl": { "value": "1536px", "type": "dimension", "description": "Large desktops" },
+      "3xl": { "value": "1920px", "type": "dimension", "description": "Ultra-wide" }
+    },
+    "container": {
+      "maxWidth": { "value": "1400px", "type": "dimension", "description": "Max content width" },
+      "padding": { "value": "24px", "type": "dimension", "description": "Container horizontal padding" }
+    }
+  }
+}

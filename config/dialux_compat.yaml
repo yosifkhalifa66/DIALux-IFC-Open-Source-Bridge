@@ -1,0 +1,131 @@
+# DIALux evo Version Compatibility Matrix
+# Three tiers: Verified, Probed, Unsupported
+# Keep this file in sync with the actual testing results
+
+versions:
+  - version: "5.14.0.5"
+    tier: "Verified"
+    assembly_versions:
+      Dialux.ProjectData.Factory: "5.14.0.5"
+      Dialux.ProjectData.Interfaces: "5.14.0.5"
+      Dialux.Dialux.App.Core: "5.14.0.5"
+      Dialux.Dialux.Persistence.Factory: "5.14.0.5"
+      Dialux.ResultsInterpreter: "5.14.0.5"
+    capabilities:
+      create_project: true
+      create_storeys: true
+      create_rooms: true
+      create_floor_slabs: true
+      create_suspended_ceilings: true
+      create_columns: true
+      create_beams: true
+      create_stairs: true
+      create_ramps: true
+      create_walls_via_generic: true
+      create_openings_via_generic: true
+      create_luminaires_via_generic: true
+      create_generic_geometry: true
+      calculation_api: true
+      results_readback: true
+      dwg_import: true
+      uld_export: true
+      stf_export: true
+      obj_export: true
+      save_reload_verified: true
+      update_mode: true
+    quirks: []
+    last_tested: "2026-12-11"
+    tester: "CI"
+    evidence: "tests/compat/test_dialux_compat.py::TestAdapterCapabilities"
+
+  - version: "5.13.0.0"
+    tier: "Probed"
+    assembly_versions:
+      Dialux.ProjectData.Factory: "5.13.0.0"
+    capabilities:
+      create_project: true
+      create_storeys: true
+      create_rooms: true
+      create_floor_slabs: true
+      create_suspended_ceilings: true
+      create_columns: true
+      create_beams: true
+      create_walls_via_generic: true
+      create_openings_via_generic: true
+      create_luminaires_via_generic: true
+      create_generic_geometry: true
+      dwg_import: true
+      results_readback: true
+      calculation_api: false
+      save_reload_verified: true
+      update_mode: true
+    quirks:
+      - "Calculation API may be limited"
+    last_tested: null
+    tester: null
+    evidence: null
+
+  - version: "5.12.0.0"
+    tier: "Probed"
+    assembly_versions:
+      Dialux.ProjectData.Factory: "5.12.0.0"
+    capabilities:
+      create_project: true
+      create_storeys: true
+      create_rooms: true
+      create_floor_slabs: true
+      create_suspended_ceilings: true
+      create_columns: true
+      create_beams: true
+      create_walls_via_generic: true
+      create_openings_via_generic: true
+      results_readback: true
+      dwg_import: true
+    quirks:
+      - "Limited calculation API"
+      - "No native stair/ramp builders"
+    last_tested: null
+    tester: null
+    evidence: null
+
+  - version: "< 5.12.0.0"
+    tier: "Unsupported"
+    reason: "Below tested minimum (5.12.0.0)"
+    capabilities: {}
+    last_tested: null
+    tester: null
+    evidence: null
+
+# Capability probe settings
+probe:
+  cache_key: "assembly_hashes"
+  re_probe_on_change: true
+  timeout_seconds: 60
+  minimal_tests:
+    - create_empty_project
+    - create_storey
+    - create_room
+    - create_floor_slab
+    - save_reload
+    - readback_verify
+  full_e2e: false  # Set true for verified versions
+
+# Fallback behavior
+fallback:
+  unsupported_version:
+    action: "block_native_export"
+    message: "This DIALux version is not supported for native export. STF/ULD + OBJ/MTL fallback will be used."
+    offer_fallback: true
+  missing_capability:
+    action: "use_fallback"
+    fallback_map:
+      create_floor_slabs: "generic_geometry"
+      create_suspended_ceilings: "generic_geometry"
+      create_columns: "generic_geometry"
+      create_beams: "generic_geometry"
+      calculation_api: "stf_uld_csv_schedule"
+      results_readback: "csv_schedule"
+      dwg_import: "dxf_only"
+  no_dialux_installed:
+    action: "allow_nonnative_only"
+    message: "DIALux evo not detected. IFC/CAD processing and non-native outputs (OBJ/MTL, STF, CSV) available. Native .evo export requires DIALux installation."

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Blueprint & Darkroom: Deep navy base with cyan accent -->
+  <!-- Triangle mark representing "bridge" / delta / transformation -->
+  <defs>
+    <linearGradient id="accentGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00d084;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0099cc;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Background circle (dark navy) -->
+  <circle cx="32" cy="32" r="30" fill="#0b1426" stroke="#2d3d5e" stroke-width="1.5"/>
+  
+  <!-- Main triangle mark - represents IFC → SIM → Native bridge -->
+  <path d="M32 14 L50 46 H14 Z" fill="none" stroke="url(#accentGradient)" stroke-width="3" stroke-linejoin="round"/>
+  
+  <!-- Inner triangle - the "bridge" connection -->
+  <path d="M32 22 L42 40 H22 Z" fill="url(#accentGradient)" opacity="0.2"/>
+  
+  <!-- Center dot - the SIM model -->
+  <circle cx="32" cy="32" r="3" fill="#00d084"/>
+  
+  <!-- Small accent marks - technical/blueprint feel -->
+  <line x1="32" y1="14" x2="32" y2="10" stroke="#00d084" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+  <line x1="32" y1="50" x2="32" y2="54" stroke="#00d084" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+  <line x1="14" y1="32" x2="10" y2="32" stroke="#00d084" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+  <line x1="50" y1="32" x2="54" y2="32" stroke="#00d084" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+</svg>

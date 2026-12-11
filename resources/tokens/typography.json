@@ -1,0 +1,34 @@
+{
+  "name": "dialux-ifc-bridge-typography",
+  "version": "3.0.0",
+  "description": "Modern type scale with Inter (UI) + JetBrains Mono (code). Variable fonts where available.",
+  "tokens": {
+    "fontFamily": {
+      "ui": { "value": "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif", "type": "fontFamily", "description": "UI text, all languages" },
+      "mono": { "value": "'JetBrains Mono', 'Fira Code', 'SF Mono', 'Monaco', 'Consolas', monospace", "type": "fontFamily", "description": "GUIDs, numbers, logs, code" }
+    },
+    "fontWeight": {
+      "regular": { "value": "400", "type": "fontWeight" },
+      "medium": { "value": "500", "type": "fontWeight" },
+      "semibold": { "value": "600", "type": "fontWeight" },
+      "bold": { "value": "700", "type": "fontWeight" }
+    },
+    "typeScale": {
+      "display": { "value": { "fontSize": "40px", "lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "700", "fontFamily": "heading" }, "type": "typography", "description": "Splash, empty states" },
+      "h1": { "value": { "fontSize": "32px", "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700", "fontFamily": "heading" }, "type": "typography", "description": "Page titles" },
+      "h2": { "value": { "fontSize": "26px", "lineHeight": "34px", "letterSpacing": "-0.01em", "fontWeight": "600", "fontFamily": "heading" }, "type": "typography", "description": "Section headers" },
+      "h3": { "value": { "fontSize": "22px", "lineHeight": "30px", "letterSpacing": "0", "fontWeight": "600", "fontFamily": "heading" }, "type": "typography", "description": "Card titles, panel headers" },
+      "h4": { "value": { "fontSize": "16px", "lineHeight": "24px", "letterSpacing": "0", "fontWeight": "600", "fontFamily": "heading" }, "type": "typography", "description": "Sub-sections, table headers" },
+      "h5": { "value": { "fontSize": "14px", "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "600", "fontFamily": "heading" }, "type": "typography", "description": "Sub-sections, small headers" },
+      "h6": { "value": { "fontSize": "13px", "lineHeight": "20px", "letterSpacing": "0", "fontWeight": "600", "fontFamily": "heading" }, "type": "typography", "description": "Smallest headers" },
+      "bodyLg": { "value": { "fontSize": "14px", "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "sans" }, "type": "typography", "description": "Large body text" },
+      "body": { "value": { "fontSize": "13px", "lineHeight": "20px", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "sans" }, "type": "typography", "description": "Default body text" },
+      "bodySm": { "value": { "fontSize": "12px", "lineHeight": "18px", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "sans" }, "type": "typography", "description": "Small body text" },
+      "caption": { "value": { "fontSize": "11px", "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500", "fontFamily": "sans" }, "type": "typography", "description": "Labels, badges, metadata" },
+      "overline": { "value": { "fontSize": "10px", "lineHeight": "16px", "letterSpacing": "0.08em", "fontWeight": "600", "fontFamily": "sans", "textTransform": "uppercase" }, "type": "typography", "description": "Section labels, tab headers" },
+      "monoLg": { "value": { "fontSize": "13px", "lineHeight": "20px", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "mono" }, "type": "typography", "description": "Large monospace: GUIDs in properties" },
+      "mono": { "value": { "fontSize": "12px", "lineHeight": "18px", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "mono" }, "type": "typography", "description": "Standard monospace: IDs, numbers" },
+      "monoSm": { "value": { "fontSize": "11px", "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "mono" }, "type": "typography", "description": "Small monospace: table cells, logs" }
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "name": "dialux-ifc-bridge-icons",
+  "version": "3.0.0",
+  "description": "Icon system using Lucide icon set (MIT licensed). Consistent 1.5px stroke, 24x24 grid.",
+  "tokens": {
+    "size": {
+      "xs": { "value": "12px", "type": "dimension", "description": "Extra small: inline with caption text" },
+      "sm": { "value": "14px", "type": "dimension", "description": "Small: inline with body text" },
+      "md": { "value": "18px", "type": "dimension", "description": "Medium: default inline with body text" },
+      "lg": { "value": "20px", "type": "dimension", "description": "Large: buttons, headers" },
+      "xl": { "value": "24px", "type": "dimension", "description": "Extra large: headers, empty states" },
+      "2xl": { "value": "32px", "type": "dimension", "description": "2x large: empty states, hero" },
+      "3xl": { "value": "48px", "type": "dimension", "description": "3x large: empty states, splash" }
+    },
+    "strokeWidth": {
+      "thin": { "value": "1px", "type": "dimension", "description": "Thin stroke" },
+      "normal": { "value": "1.5px", "type": "dimension", "description": "Default stroke weight" },
+      "medium": { "value": "2px", "type": "dimension", "description": "Medium weight" },
+      "bold": { "value": "2.5px", "type": "dimension", "description": "Bold weight for emphasis" }
+    },
+    "categories": {
+      "navigation": [
+        "chevron-left", "chevron-right", "chevron-up", "chevron-down",
+        "arrow-left", "arrow-right", "arrow-up", "arrow-down",
+        "arrow-up-left", "arrow-up-right", "arrow-down-left", "arrow-down-right",
+        "menu", "x", "home", "folder-open", "folder-closed"
+      ],
+      "actions": [
+        "plus", "minus", "plus-circle", "minus-circle",
+        "edit", "edit-2", "edit-3",
+        "trash", "trash-2",
+        "copy", "copy-check", "clipboard", "clipboard-copy",
+        "save", "download", "upload",
+        "refresh-cw", "refresh-ccw", "rotate-cw", "rotate-ccw",
+        "undo", "redo",
+        "check", "check-circle", "check-square",
+        "x", "x-circle", "x-square",
+        "filter", "search", "zoom-in", "zoom-out"
+      ],
+      "navigation": [
+        "layout", "layout-grid", "layout-list", "layout-template",
+        "columns", "rows", "grid", "square",
+        "sidebar", "sidebar-open", "sidebar-close",
+        "panel-left", "panel-right", "panel-top", "panel-bottom"
+      ],
+      "data": [
+        "database", "table", "table-2", "list", "list-ordered", "list-tree",
+        "file", "file-text", "file-code", "file-json", "file-csv",
+        "folder", "folder-open", "folder-plus", "folder-minus",
+        "database", "server", "hard-drive"
+      ],
+      "media": [
+        "image", "video", "audio", "music",
+        "camera", "mic", "mic-off",
+        "play", "pause", "stop", "skip-forward", "skip-back",
+        "volume", "volume-x", "volume-1", "volume-2"
+      ],
+      "system": [
+        "settings", "settings-2",
+        "cpu", "memory-stick", "monitor", "smartphone", "tablet",
+        "wifi", "wifi-off", "bluetooth", "bluetooth-off",
+        "battery", "battery-charging", "battery-low",
+        "power", "power-off",
+        "lock", "unlock", "key", "shield", "shield-check", "shield-alert",
+        "bell", "bell-off", "bell-ring",
+        "mail", "message-square", "message-circle", "send",
+        "user", "user-plus", "user-minus", "users", "user-check",
+        "github", "git-branch", "git-commit", "git-merge", "git-pull-request",
+        "terminal", "code", "code-2", "github"
+      ],
+      "cad": [
+        "ruler", "ruler-dimension",
+        "square", "rectangle", "triangle", "circle", "polygon",
+        "corner-up-left", "corner-up-right", "corner-down-left", "corner-down-right",
+        "move", "move-3d", "rotate-3d", "scale", "zoom-in", "zoom-out",
+        "layers", "layer", "grid", "snap-to-grid",
+        "wall", "door", "window", "stairs", "column", "beam",
+        "slab", "roof", "floor", "ceiling",
+        "light", "sun", "moon", "cloud",
+        "compass", "map-pin", "map-pin-off"
+      ],
+      "status": [
+        "check", "check-circle", "check-square",
+        "x", "x-circle", "x-octagon",
+        "alert-circle", "alert-triangle", "alert-octagon",
+        "info", "help-circle", "question-circle",
+        "loader", "loader-2", "spinner",
+        "check-circle-2", "circle-dot", "circle-dot-dashed"
+      ],
+      "time": [
+        "clock", "clock-1", "clock-2", "clock-3", "clock-4", "clock-5", "clock-6",
+        "clock-7", "clock-8", "clock-9", "clock-10", "clock-11", "clock-12",
+        "calendar", "calendar-days", "calendar-range", "calendar-check",
+        "timer", "timer-off", "hourglass", "fast-forward", "rewind"
+      ],
+      "communication": [
+        "mail", "mail-open", "mail-plus", "mail-minus", "mail-x",
+        "message-square", "message-circle", "message-square-plus",
+        "send", "send-horizontal", "reply", "reply-all",
+        "inbox", "archive", "flag", "star", "heart"
+      ],
+      "cad_specific": [
+        "blueprint", "building", "building-2",
+        "hammer", "wrench", "screwdriver", "drill",
+        "paintbrush", "paintbrush-2", "droplet", "spray-can",
+        "eye", "eye-off", "scan", "scan-line",
+        "dimension", "angle", "perpendicular", "parallel",
+        "origin", "coordinates", "gps",
+        "layers", "layer-group", "layer-locked", "layer-unlocked"
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "dialux-ifc-bridge-motion",
+  "version": "3.0.0",
+  "description": "Refined motion system with purposeful easing curves and durations. Reduced motion support.",
+  "tokens": {
+    "easing": {
+      "standard": { "value": "cubic-bezier(0.25, 0.46, 0.45, 0.94)", "type": "cubicBezier", "description": "Standard ease-out for most transitions" },
+      "decelerate": { "value": "cubic-bezier(0, 0, 0.2, 1)", "type": "cubicBezier", "description": "Ease-out for panels, drawers" },
+      "accelerate": { "value": "cubic-bezier(0.4, 0, 0.2, 1)", "type": "cubicBezier", "description": "Ease-in for modals" },
+      "linear": { "value": "linear", "type": "cubicBezier", "description": "Linear for progress bars" }
+    },
+    "duration": {
+      "instant": { "value": "0ms", "type": "duration", "description": "Instant (reduced motion)" },
+      "micro": { "value": "75ms", "type": "duration", "description": "Fastest: hover, focus" },
+      "panel": { "value": "180ms", "type": "duration", "description": "Normal: panel expand/collapse" },
+      "modal": { "value": "240ms", "type": "duration", "description": "Moderate: modals, drawers" },
+      "page": { "value": "320ms", "type": "duration", "description": "Slow: page transitions" }
+    }
+  }
+}

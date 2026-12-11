@@ -1,0 +1,49 @@
+{
+  "name": "dialux-ifc-bridge-spacing",
+  "version": "3.0.0",
+  "description": "Refined spacing system with 4px base unit, consistent scale, and comprehensive layout constants.",
+  "tokens": {
+    "space": {
+      "0": { "value": "0", "type": "dimension", "description": "No spacing" },
+      "1": { "value": "4px", "type": "dimension", "description": "Tiny spacing (4px)" },
+      "2": { "value": "8px", "type": "dimension", "description": "Small spacing (8px)" },
+      "3": { "value": "12px", "type": "dimension", "description": "Medium-small spacing (12px)" },
+      "4": { "value": "16px", "type": "dimension", "description": "Medium spacing (16px) — base unit" },
+      "5": { "value": "20px", "type": "dimension", "description": "Medium-large spacing (20px)" },
+      "6": { "value": "24px", "type": "dimension", "description": "Large spacing (24px)" },
+      "8": { "value": "32px", "type": "dimension", "description": "Extra large spacing (32px)" },
+      "10": { "value": "40px", "type": "dimension", "description": "2x large spacing (40px)" },
+      "12": { "value": "48px", "type": "dimension", "description": "3x large spacing (48px)" },
+      "16": { "value": "64px", "type": "dimension", "description": "4x large spacing (64px)" },
+      "20": { "value": "80px", "type": "dimension", "description": "5x large spacing (80px)" },
+      "24": { "value": "96px", "type": "dimension", "description": "6x large spacing (96px)" }
+    },
+    "layout": {
+      "sidebarWidth": { "value": "280px", "type": "dimension", "description": "Project Tree panel width" },
+      "sidebarCollapsed": { "value": "56px", "type": "dimension", "description": "Collapsed sidebar (icons only)" },
+      "sidebarMin": { "value": "240px", "type": "dimension", "description": "Minimum sidebar width" },
+      "sidebarMax": { "value": "400px", "type": "dimension", "description": "Maximum sidebar width" },
+      "propertiesWidth": { "value": "280px", "type": "dimension", "description": "Properties palette width" },
+      "propertiesCollapsed": { "value": "56px", "type": "dimension", "description": "Collapsed properties width" },
+      "topBarHeight": { "value": "48px", "type": "dimension", "description": "Top bar height" },
+      "statusBarHeight": { "value": "32px", "type": "dimension", "description": "Bottom status bar height" },
+      "tabHeight": { "value": "36px", "type": "dimension", "description": "Tab bar height" },
+      "panelHeaderHeight": { "value": "40px", "type": "dimension", "description": "Panel header height" },
+      "wizardStepHeight": { "value": "56px", "type": "dimension", "description": "Guided wizard step height" },
+      "rowHeight": { "value": "36px", "type": "dimension", "description": "Standard table/tree row height" },
+      "rowHeightDense": { "value": "32px", "type": "dimension", "description": "Dense table row height" },
+      "rowHeightCompact": { "value": "28px", "type": "dimension", "description": "Compact table row height" },
+      "buttonHeight": { "value": "36px", "type": "dimension", "description": "Standard button height" },
+      "buttonHeightSm": { "value": "28px", "type": "dimension", "description": "Small button height" },
+      "buttonHeightLg": { "value": "44px", "type": "dimension", "description": "Large button height" },
+      "inputHeight": { "value": "36px", "type": "dimension", "description": "Standard input height" },
+      "inputHeightSm": { "value": "32px", "type": "dimension", "description": "Small input height" },
+      "inputHeightLg": { "value": "44px", "type": "dimension", "description": "Large input height" },
+      "dropdownHeight": { "value": "200px", "type": "dimension", "description": "Max dropdown height" },
+      "tooltipDelay": { "value": "200ms", "type": "duration", "description": "Tooltip show delay" },
+      "animationFast": { "value": "120ms", "type": "duration", "description": "Fast animation (hover, focus)" },
+      "animationNormal": { "value": "200ms", "type": "duration", "description": "Normal animation (panel expand/collapse)" },
+      "animationSlow": { "value": "300ms", "type": "duration", "description": "Slow animation (modal, drawer)" }
+    }
+  }
+}

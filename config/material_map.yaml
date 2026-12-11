@@ -1,0 +1,123 @@
+# User-editable IFC material physics mapping table.
+# Confidence values:
+#   - assumed: explicit engineering assumption (always flagged in reports & metadata)
+#   - from_ifc: derived from IFC Pset_MaterialCommon / Pset_WindowCommon
+#   - confirmed: verified by user / project specification
+
+defaults_by_ifc_class:
+  IfcWall:
+    reflectance: 0.70
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  IfcWallStandardCase:
+    reflectance: 0.70
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  IfcSlab:
+    reflectance: 0.30
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  IfcCovering:
+    reflectance: 0.75
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  IfcRoof:
+    reflectance: 0.30
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  IfcWindow:
+    reflectance: 0.08
+    transmittance: 0.70
+    g_value: 0.60
+    u_value: 1.40
+    confidence: assumed
+  IfcPlate:
+    reflectance: 0.10
+    transmittance: 0.65
+    g_value: 0.55
+    u_value: 1.40
+    confidence: assumed
+  IfcDoor:
+    reflectance: 0.40
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: 2.00
+    confidence: assumed
+  Default:
+    reflectance: 0.50
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+
+materials:
+  gypsum:
+    reflectance: 0.75
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  plaster:
+    reflectance: 0.75
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  concrete:
+    reflectance: 0.35
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  brick:
+    reflectance: 0.30
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  wood:
+    reflectance: 0.40
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  carpet:
+    reflectance: 0.20
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  glass:
+    reflectance: 0.08
+    transmittance: 0.72
+    g_value: 0.62
+    u_value: 1.40
+    confidence: assumed
+  glazing:
+    reflectance: 0.08
+    transmittance: 0.72
+    g_value: 0.62
+    u_value: 1.40
+    confidence: assumed
+  aluminum:
+    reflectance: 0.60
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed
+  steel:
+    reflectance: 0.50
+    transmittance: 0.0
+    g_value: 0.0
+    u_value: null
+    confidence: assumed

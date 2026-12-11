@@ -1,0 +1,18 @@
+{
+  "name": "dialux-ifc-bridge-elevation",
+  "version": "3.0.0",
+  "description": "Refined elevation/shadow scale with subtle, layered shadows for depth.",
+  "tokens": {
+    "elevation": {
+      "0": { "value": "none", "type": "dimension", "description": "Flat, no shadow" },
+      "1": { "value": "0 1px 2px rgba(0,0,0,0.05), 0 1px 1px rgba(0,0,0,0.03)", "type": "dimension", "description": "Subtle: cards at rest" },
+      "2": { "value": "0 4px 8px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04)", "type": "dimension", "description": "Low: cards hover, dropdowns" },
+      "3": { "value": "0 8px 24px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.06)", "type": "dimension", "description": "Medium: dropdowns, tooltips, popovers" },
+      "4": { "value": "0 16px 32px rgba(0,0,0,0.16), 0 8px 16px rgba(0,0,0,0.08)", "type": "dimension", "description": "High: modals, drawers, sheets" },
+      "5": { "value": "0 24px 48px rgba(0,0,0,0.2), 0 12px 24px rgba(0,0,0,0.1)", "type": "dimension", "description": "Maximum: full-screen modals" },
+      "inner": { "value": "inset 0 1px 2px rgba(0,0,0,0.08)", "type": "dimension", "description": "Inner: input focus, pressed button" },
+      "focus": { "value": "0 0 0 3px rgba(6, 182, 212, 0.4)", "type": "dimension", "description": "Focus ring" },
+      "focusInset": { "value": "inset 0 0 0 2px rgba(6, 182, 212, 0.5)", "type": "dimension", "description": "Focus inset for inputs" }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "dialux-ifc-bridge-radius",
+  "version": "3.0.0",
+  "description": "Refined border radius scale with consistent progression.",
+  "tokens": {
+    "radius": {
+      "none": { "value": "0", "type": "dimension", "description": "No rounding" },
+      "xs": { "value": "2px", "type": "dimension", "description": "Extra small: chips, tags" },
+      "sm": { "value": "4px", "type": "dimension", "description": "Small: badges, small inputs" },
+      "md": { "value": "6px", "type": "dimension", "description": "Medium: buttons, inputs, cards" },
+      "lg": { "value": "10px", "type": "dimension", "description": "Large: cards, panels, modals" },
+      "xl": { "value": "14px", "type": "dimension", "description": "Extra large: drawers, sheets" },
+      "2xl": { "value": "18px", "type": "dimension", "description": "2x large: large modals, sheets" },
+      "full": { "value": "9999px", "type": "dimension", "description": "Pill / circle: badges, avatars, progress" }
+    }
+  }
+}
