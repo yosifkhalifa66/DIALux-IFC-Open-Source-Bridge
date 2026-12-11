@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "dialux-ifc-bridge-spacing",
+  "version": "3.0.0",
+  "description": "Spacing scale based on 8px base unit with half/quarter steps for precise layout control",
+  "space": {
+    "0": { "value": "0px", "type": "dimension", "description": "No spacing" },
+    "1": { "value": "2px", "type": "dimension", "description": "Quarter spacing (1/4 base)" },
+    "2": { "value": "4px", "type": "dimension", "description": "Half spacing (1/2 base)" },
+    "3": { "value": "8px", "type": "dimension", "description": "Base spacing unit" },
+    "4": { "value": "12px", "type": "dimension", "description": "1.5x base" },
+    "5": { "value": "16px", "type": "dimension", "description": "2x base" },
+    "6": { "value": "24px", "type": "dimension", "description": "3x base" },
+    "8": { "value": "32px", "type": "dimension", "description": "4x base" },
+    "10": { "value": "40px", "type": "dimension", "description": "5x base" },
+    "12": { "value": "48px", "type": "dimension", "description": "6x base" },
+    "16": { "value": "64px", "type": "dimension", "description": "8x base" },
+    "20": { "value": "80px", "type": "dimension", "description": "10x base" },
+    "24": { "value": "96px", "type": "dimension", "description": "12x base" }
+  },
+  "layout": {
+    "sidebarWidth": { "value": "200px", "type": "dimension", "description": "Sidebar width" },
+    "sidebarCollapsed": { "value": "56px", "type": "dimension", "description": "Sidebar collapsed width" },
+    "sidebarMin": { "value": "56px", "type": "dimension", "description": "Sidebar minimum width" },
+    "sidebarMax": { "value": "280px", "type": "dimension", "description": "Sidebar maximum width" },
+    "propertiesWidth": { "value": "280px", "type": "dimension", "description": "Properties panel width" },
+    "propertiesCollapsed": { "value": "56px", "type": "dimension", "description": "Properties collapsed width" },
+    "topBarHeight": { "value": "44px", "type": "dimension", "description": "Top bar height" },
+    "statusBarHeight": { "value": "32px", "type": "dimension", "description": "Status bar height" },
+    "tabHeight": { "value": "40px", "type": "dimension", "description": "Tab height" },
+    "wizardStepHeight": { "value": "56px", "type": "dimension", "description": "Wizard step height" },
+    "panelHeaderHeight": { "value": "48px", "type": "dimension", "description": "Panel header height" },
+    "rowHeight": { "value": "40px", "type": "dimension", "description": "Standard row height" },
+    "rowHeightDense": { "value": "32px", "type": "dimension", "description": "Dense row height" },
+    "buttonHeight": { "value": "40px", "type": "dimension", "description": "Standard button height" },
+    "buttonHeightSm": { "value": "32px", "type": "dimension", "description": "Small button height" },
+    "inputHeight": { "value": "40px", "type": "dimension", "description": "Standard input height" },
+    "dropdownHeight": { "value": "200px", "type": "dimension", "description": "Dropdown max height" }
+  }
+}

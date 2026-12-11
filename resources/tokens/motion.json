@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "dialux-ifc-bridge-motion",
+  "version": "3.0.0",
+  "description": "Motion system — fast, restrained transitions with cubic-bezier easing (Raycast-inspired)",
+  "easing": {
+    "standard": { "value": "cubic-bezier(0.2, 0, 0.13, 1)", "type": "cubicBezier", "description": "Standard easing — most transitions" },
+    "decelerate": { "value": "cubic-bezier(0, 0, 0.13, 1)", "type": "cubicBezier", "description": "Decelerate — enter animations" },
+    "accelerate": { "value": "cubic-bezier(0.4, 0, 1, 1)", "type": "cubicBezier", "description": "Accelerate — leave animations" },
+    "sharp": { "value": "cubic-bezier(0.4, 0, 0.6, 1)", "type": "cubicBezier", "description": "Sharp — quick interactions" },
+    "smooth": { "value": "cubic-bezier(0.38, 0.04, 0.35, 0.96)", "type": "cubicBezier", "description": "Smooth — spring-like feel" },
+    "linear": { "value": "cubic-bezier(0, 0, 1, 1)", "type": "cubicBezier", "description": "Linear — constant speed" }
+  },
+  "duration": {
+    "instant": { "value": "0ms", "type": "duration", "description": "Instant — no animation" },
+    "micro": { "value": "90ms", "type": "duration", "description": "Micro — hover, focus" },
+    "fast": { "value": "130ms", "type": "duration", "description": "Fast — button hover, simple transitions" },
+    "panel": { "value": "220ms", "type": "duration", "description": "Panel — sidebar, panel transitions" },
+    "modal": { "value": "225ms", "type": "duration", "description": "Modal — dialogs, drawers" },
+    "page": { "value": "225ms", "type": "duration", "description": "Page — view transitions" },
+    "enter": { "value": "225ms", "type": "duration", "description": "Enter — element appears" },
+    "leave": { "value": "195ms", "type": "duration", "description": "Leave — element disappears" }
+  }
+}

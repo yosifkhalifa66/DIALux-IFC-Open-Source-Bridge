@@ -1,0 +1,145 @@
+# EN 12464-1 Room Type Configuration
+# Maps IFC space types/occupancy to EN 12464-1 lighting requirements
+# All values marked 'assumed' until verified against project-specific requirements
+
+room_types:
+  # Office spaces
+  "Office":
+    target_em_lux: 500
+    uo_min: 0.6
+    ugr_limit: 19
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 0.5
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["office", "workspace", "administration"]
+  
+  "Office - Open Plan":
+    target_em_lux: 500
+    uo_min: 0.6
+    ugr_limit: 19
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 0.5
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["open plan", "open office", "landscape office"]
+  
+  "Office - Cellular":
+    target_em_lux: 500
+    uo_min: 0.6
+    ugr_limit: 19
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 0.5
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["cellular office", "private office"]
+  
+  "Meeting Room":
+    target_em_lux: 500
+    uo_min: 0.6
+    ugr_limit: 19
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 0.5
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["meeting", "conference", "boardroom"]
+  
+  # Education
+  "Classroom":
+    target_em_lux: 300
+    uo_min: 0.6
+    ugr_limit: 19
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 0.5
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["classroom", "teaching", "lecture"]
+  
+  "Laboratory":
+    target_em_lux: 500
+    uo_min: 0.6
+    ugr_limit: 19
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 0.5
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["laboratory", "lab", "science"]
+  
+  "Library":
+    target_em_lux: 500
+    uo_min: 0.6
+    ugr_limit: 19
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 0.5
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["library", "reading"]
+  
+  # Corridors & Circulation
+  "Corridor":
+    target_em_lux: 100
+    uo_min: 0.4
+    ugr_limit: 25
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 1.0
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["corridor", "hallway", "circulation"]
+  
+  "Staircase":
+    target_em_lux: 150
+    uo_min: 0.4
+    ugr_limit: 25
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 1.0
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["stair", "staircase"]
+  
+  # Sanitary
+  "Toilet":
+    target_em_lux: 200
+    uo_min: 0.4
+    ugr_limit: 25
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 1.0
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["toilet", "restroom", "wc", "bathroom"]
+  
+  # Storage & Technical
+  "Storage":
+    target_em_lux: 100
+    uo_min: 0.4
+    ugr_limit: 25
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 1.0
+    emergency_lighting: false
+    confidence: "assumed"
+    ifc_keywords: ["storage", "store", "archive"]
+  
+  "Plant Room":
+    target_em_lux: 200
+    uo_min: 0.4
+    ugr_limit: 25
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 1.0
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: ["plant", "mechanical", "electrical", "boiler", "hvac"]
+  
+  # Default fallback
+  "Default":
+    target_em_lux: 200
+    uo_min: 0.4
+    ugr_limit: 25
+    maintenance_factor: 0.8
+    calc_grid_spacing_m: 1.0
+    emergency_lighting: true
+    confidence: "assumed"
+    ifc_keywords: []
+
+# Mapping rules: priority order (first match wins)
+# 1. Exact match on space.LongName / space.ObjectType
+# 2. Keyword match on space.LongName / space.ObjectType / space.CompositionType
+# 3. Fallback to "Default"

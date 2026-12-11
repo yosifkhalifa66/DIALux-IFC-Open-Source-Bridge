@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "dialux-ifc-bridge-radius",
+  "version": "3.0.0",
+  "description": "Border radius scale — generous radii for modern, polished feel (Raycast-inspired)",
+  "radius": {
+    "none": { "value": "0px", "type": "dimension", "description": "No radius" },
+    "xs": { "value": "4px", "type": "dimension", "description": "Extra small radius" },
+    "sm": { "value": "6px", "type": "dimension", "description": "Small radius" },
+    "md": { "value": "8px", "type": "dimension", "description": "Medium radius (default for buttons, inputs)" },
+    "lg": { "value": "12px", "type": "dimension", "description": "Large radius (cards, panels)" },
+    "xl": { "value": "16px", "type": "dimension", "description": "Extra large radius (dialogs, modals)" },
+    "full": { "value": "9999px", "type": "dimension", "description": "Fully rounded (pills, badges)" }
+  }
+}

@@ -1,0 +1,52 @@
+[package]
+name = "dialux-ifc-bridge"
+version = "3.0.0"
+description = "DIALux IFC Bridge - Convert IFC and CAD to native DIALux evo projects"
+authors = ["Yosif Khalifa"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.0", features = ["default"] }
+tauri-plugin-dialog = "2.0"
+tauri-plugin-fs = "2.0"
+tauri-plugin-shell = "2.0"
+tauri-plugin-clipboard-manager = "2.0"
+tauri-plugin-opener = "2.0"
+tauri-plugin-http = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", features = ["json"] }
+serde_with = "3.0"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+anyhow = "1.0"
+thiserror = "1.0"
+uuid = { version = "1.0", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+url = "2.0"
+base64 = "0.21"
+hex = "0.4"
+percent-encoding = "2.3"
+mime_guess = "2.0"
+walkdir = "2.0"
+notify = { version = "6.0", features = ["crossbeam-channel"] }
+axum = { version = "0.7", features = ["json", "ws"] }
+tower-http = { version = "0.5", features = ["cors", "trace"] }
+tokio-tungstenite = { version = "0.21", features = ["native-tls"] }
+futures = "0.3"
+bytes = "1.0"
+hyper = { version = "1.0", features = ["full"] }
+http = "1.0"
+socket2 = "0.5"
+tokio-util = { version = "0.7", features = ["codec"] }
+
+[profile.release]
+lto = true
+opt-level = "z"
+codegen-units = 1
+panic = "abort"
+strip = true

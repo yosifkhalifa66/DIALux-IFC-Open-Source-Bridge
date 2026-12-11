@@ -1,0 +1,470 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "dialux-ifc-bridge-colors",
+  "version": "3.0.0",
+  "description": "Velvet-inspired dark theme for DIALux IFC Bridge. Warm near-black surfaces with cyan accent, frosted-glass surfaces, generous radii, and subtle gradients.",
+  "modes": {
+    "dark": {
+      "bg": {
+        "value": "#131013",
+        "type": "color",
+        "description": "Deep warm near-black base \u00e2\u20ac\u201d primary background"
+      },
+      "bgDeep": {
+        "value": "#0a080a",
+        "type": "color",
+        "description": "Deeper background for full-screen backgrounds"
+      },
+      "bgElev": {
+        "value": "#1a171a",
+        "type": "color",
+        "description": "Elevated surfaces (panels, cards)"
+      },
+      "bgCard": {
+        "value": "#221f22",
+        "type": "color",
+        "description": "Card backgrounds"
+      },
+      "surface": {
+        "value": "#2a272a",
+        "type": "color",
+        "description": "Input surfaces, dropdowns, panels"
+      },
+      "surfaceHover": {
+        "value": "#322f32",
+        "type": "color",
+        "description": "Hover state for surfaces"
+      },
+      "surfacePressed": {
+        "value": "#1c1c1c",
+        "type": "color",
+        "description": "Pressed/active state for surfaces"
+      },
+      "border": {
+        "value": "#334155",
+        "type": "color",
+        "description": "Default borders"
+      },
+      "borderFocus": {
+        "value": "#06b6d4",
+        "type": "color",
+        "description": "Focus ring (cyan)"
+      },
+      "borderSubtle": {
+        "value": "#1e293b",
+        "type": "color",
+        "description": "Subtle borders for dividers"
+      },
+      "text": {
+        "value": "#e6e6e6",
+        "type": "color",
+        "description": "Primary text"
+      },
+      "textSecondary": {
+        "value": "#cccbcc",
+        "type": "color",
+        "description": "Secondary text"
+      },
+      "textMuted": {
+        "value": "#858184",
+        "type": "color",
+        "description": "Muted/disabled text"
+      },
+      "textInverse": {
+        "value": "#0a080a",
+        "type": "color",
+        "description": "Text on accent backgrounds"
+      },
+      "accent": {
+        "value": "#06b6d4",
+        "type": "color",
+        "description": "Primary accent \u00e2\u20ac\u201d cyan"
+      },
+      "accentHover": {
+        "value": "#22d3ee",
+        "type": "color",
+        "description": "Accent hover state"
+      },
+      "accentPressed": {
+        "value": "#0891b2",
+        "type": "color",
+        "description": "Accent pressed state"
+      },
+      "accentSubtle": {
+        "value": "#11232a",
+        "type": "color",
+        "description": "Subtle accent for backgrounds"
+      },
+      "semantic": {
+        "success": {
+          "value": "#10b981",
+          "type": "color",
+          "description": "Success / OK / Calculated"
+        },
+        "successSubtle": {
+          "value": "#122420",
+          "type": "color",
+          "description": "Success subtle background"
+        },
+        "successText": {
+          "value": "#6ee7b7",
+          "type": "color",
+          "description": "Success text"
+        },
+        "warning": {
+          "value": "#f59e0b",
+          "type": "color",
+          "description": "Warning / Low / Below target"
+        },
+        "warningSubtle": {
+          "value": "#2e2112",
+          "type": "color",
+          "description": "Warning subtle background"
+        },
+        "warningText": {
+          "value": "#fde68a",
+          "type": "color",
+          "description": "Warning text"
+        },
+        "error": {
+          "value": "#ef4444",
+          "type": "color",
+          "description": "Error / Fail / Critical"
+        },
+        "errorSubtle": {
+          "value": "#2d1618",
+          "type": "color",
+          "description": "Error subtle background"
+        },
+        "errorText": {
+          "value": "#fca5a5",
+          "type": "color",
+          "description": "Error text"
+        },
+        "info": {
+          "value": "#3b82f6",
+          "type": "color",
+          "description": "Info / In progress"
+        },
+        "infoSubtle": {
+          "value": "#171d2e",
+          "type": "color",
+          "description": "Info subtle background"
+        },
+        "infoText": {
+          "value": "#93c5fd",
+          "type": "color",
+          "description": "Info text"
+        },
+        "assumed": {
+          "value": "#64748b",
+          "type": "color",
+          "description": "Assumed confidence (default)"
+        },
+        "assumedSubtle": {
+          "value": "#1c1c21",
+          "type": "color",
+          "description": "Assumed subtle background"
+        },
+        "assumedText": {
+          "value": "#94a3b8",
+          "type": "color",
+          "description": "Assumed text"
+        },
+        "derived": {
+          "value": "#3b82f6",
+          "type": "color",
+          "description": "Derived room (no IfcSpace)"
+        },
+        "derivedSubtle": {
+          "value": "#171d2e",
+          "type": "color",
+          "description": "Derived subtle background"
+        },
+        "derivedText": {
+          "value": "#93c5fd",
+          "type": "color",
+          "description": "Derived text"
+        },
+        "measured": {
+          "value": "#10b981",
+          "type": "color",
+          "description": "Measured / Confirmed value"
+        },
+        "measuredSubtle": {
+          "value": "#122420",
+          "type": "color",
+          "description": "Measured subtle background"
+        },
+        "measuredText": {
+          "value": "#6ee7b7",
+          "type": "color",
+          "description": "Measured text"
+        }
+      },
+      "gradient": {
+        "primary": {
+          "value": "linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)",
+          "type": "color",
+          "description": "Primary gradient"
+        },
+        "success": {
+          "value": "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+          "type": "color",
+          "description": "Success gradient"
+        },
+        "warning": {
+          "value": "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+          "type": "color",
+          "description": "Warning gradient"
+        },
+        "error": {
+          "value": "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+          "type": "color",
+          "description": "Error gradient"
+        },
+        "surface": {
+          "value": "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)",
+          "type": "color",
+          "description": "Surface gradient"
+        },
+        "card": {
+          "value": "linear-gradient(180deg, #1a171a 0%, #131013 100%)",
+          "type": "color",
+          "description": "Card gradient"
+        }
+      }
+    },
+    "light": {
+      "bg": {
+        "value": "#f8fafc",
+        "type": "color",
+        "description": "Light base \u00e2\u20ac\u201d clean paper"
+      },
+      "bgDeep": {
+        "value": "#f1f5f9",
+        "type": "color",
+        "description": "Deeper background"
+      },
+      "bgElev": {
+        "value": "#f1f5f9",
+        "type": "color",
+        "description": "Elevated surfaces"
+      },
+      "bgCard": {
+        "value": "#ffffff",
+        "type": "color",
+        "description": "Card backgrounds"
+      },
+      "surface": {
+        "value": "#f8fafc",
+        "type": "color",
+        "description": "Input surfaces, dropdowns"
+      },
+      "surfaceHover": {
+        "value": "#e2e8f0",
+        "type": "color",
+        "description": "Hover state for surfaces"
+      },
+      "surfacePressed": {
+        "value": "#e2e8f0",
+        "type": "color",
+        "description": "Pressed state for surfaces"
+      },
+      "border": {
+        "value": "#e2e8f0",
+        "type": "color",
+        "description": "Default borders"
+      },
+      "borderFocus": {
+        "value": "#0891b2",
+        "type": "color",
+        "description": "Focus ring (cyan)"
+      },
+      "borderSubtle": {
+        "value": "#f1f5f9",
+        "type": "color",
+        "description": "Subtle borders for dividers"
+      },
+      "text": {
+        "value": "#0f172a",
+        "type": "color",
+        "description": "Primary text"
+      },
+      "textSecondary": {
+        "value": "#475569",
+        "type": "color",
+        "description": "Secondary text"
+      },
+      "textMuted": {
+        "value": "#94a3b8",
+        "type": "color",
+        "description": "Muted/disabled text"
+      },
+      "textInverse": {
+        "value": "#ffffff",
+        "type": "color",
+        "description": "Text on accent backgrounds"
+      },
+      "accent": {
+        "value": "#0891b2",
+        "type": "color",
+        "description": "Primary accent \u00e2\u20ac\u201d cyan"
+      },
+      "accentHover": {
+        "value": "#06b6d4",
+        "type": "color",
+        "description": "Accent hover state"
+      },
+      "accentPressed": {
+        "value": "#0e7490",
+        "type": "color",
+        "description": "Accent pressed state"
+      },
+      "accentSubtle": {
+        "value": "#111f26",
+        "type": "color",
+        "description": "Subtle accent for backgrounds"
+      },
+      "semantic": {
+        "success": {
+          "value": "#059669",
+          "type": "color",
+          "description": "Success / OK / Calculated"
+        },
+        "successSubtle": {
+          "value": "#ecfdf5",
+          "type": "color",
+          "description": "Success subtle background"
+        },
+        "successText": {
+          "value": "#065f46",
+          "type": "color",
+          "description": "Success text"
+        },
+        "warning": {
+          "value": "#d97706",
+          "type": "color",
+          "description": "Warning / Low / Below target"
+        },
+        "warningSubtle": {
+          "value": "#fffbeb",
+          "type": "color",
+          "description": "Warning subtle background"
+        },
+        "warningText": {
+          "value": "#92400e",
+          "type": "color",
+          "description": "Warning text"
+        },
+        "error": {
+          "value": "#dc2626",
+          "type": "color",
+          "description": "Error / Fail / Critical"
+        },
+        "errorSubtle": {
+          "value": "#fef2f2",
+          "type": "color",
+          "description": "Error subtle background"
+        },
+        "errorText": {
+          "value": "#991b1b",
+          "type": "color",
+          "description": "Error text"
+        },
+        "info": {
+          "value": "#2563eb",
+          "type": "color",
+          "description": "Info / In progress"
+        },
+        "infoSubtle": {
+          "value": "#eff6ff",
+          "type": "color",
+          "description": "Info subtle background"
+        },
+        "infoText": {
+          "value": "#1e40af",
+          "type": "color",
+          "description": "Info text"
+        },
+        "assumed": {
+          "value": "#64748b",
+          "type": "color",
+          "description": "Assumed confidence (default)"
+        },
+        "assumedSubtle": {
+          "value": "#f1f5f9",
+          "type": "color",
+          "description": "Assumed subtle background"
+        },
+        "assumedText": {
+          "value": "#64748b",
+          "type": "color",
+          "description": "Assumed text"
+        },
+        "derived": {
+          "value": "#2563eb",
+          "type": "color",
+          "description": "Derived room (no IfcSpace)"
+        },
+        "derivedSubtle": {
+          "value": "#eff6ff",
+          "type": "color",
+          "description": "Derived subtle background"
+        },
+        "derivedText": {
+          "value": "#1d4ed8",
+          "type": "color",
+          "description": "Derived text"
+        },
+        "measured": {
+          "value": "#059669",
+          "type": "color",
+          "description": "Measured / Confirmed value"
+        },
+        "measuredSubtle": {
+          "value": "#ecfdf5",
+          "type": "color",
+          "description": "Measured subtle background"
+        },
+        "measuredText": {
+          "value": "#065f46",
+          "type": "color",
+          "description": "Measured text"
+        }
+      },
+      "gradient": {
+        "primary": {
+          "value": "linear-gradient(135deg, #0891b2 0%, #2563eb 100%)",
+          "type": "color",
+          "description": "Primary gradient"
+        },
+        "success": {
+          "value": "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+          "type": "color",
+          "description": "Success gradient"
+        },
+        "warning": {
+          "value": "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+          "type": "color",
+          "description": "Warning gradient"
+        },
+        "error": {
+          "value": "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+          "type": "color",
+          "description": "Error gradient"
+        },
+        "surface": {
+          "value": "linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%)",
+          "type": "color",
+          "description": "Surface gradient"
+        },
+        "card": {
+          "value": "linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)",
+          "type": "color",
+          "description": "Card gradient"
+        }
+      }
+    }
+  }
+}

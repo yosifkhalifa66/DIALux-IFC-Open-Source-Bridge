@@ -1,0 +1,99 @@
+# Default CAD Layer Role Profile
+# Maps layer name patterns to semantic roles for room detection.
+# Patterns are case-insensitive substrings matched against DXF layer names.
+# First matching role wins (order matters).
+
+version: 1
+
+# Architectural wall layers — primary geometry for room boundaries
+wall_layers:
+  - "a-wall"
+  - "arch-wall"
+  - "wall"
+  - "exterior-wall"
+  - "interior-wall"
+  - "partition"
+  - "a-partition"
+
+# Door layers — used for opening detection (future)
+door_layers:
+  - "a-door"
+  - "door"
+  - "a-door-opening"
+
+# Window layers — used for opening detection (future)
+window_layers:
+  - "a-window"
+  - "window"
+  - "a-window-opening"
+
+# Room label layers — text/block attributes for room names
+label_layers:
+  - "a-room"
+  - "room-label"
+  - "room-name"
+  - "a-space"
+  - "space-label"
+
+# Ceiling/non-architectural layers — excluded from room boundary detection
+ceiling_layers:
+  - "a-ceiling"
+  - "ceiling"
+  - "a-ceil"
+  - "reflected-ceiling"
+  - "rcp"
+
+# Furniture/equipment layers — excluded
+furniture_layers:
+  - "a-furn"
+  - "furniture"
+  - "a-eqpm"
+  - "equipment"
+  - "a-fixe"
+
+# Annotation layers — excluded
+annotation_layers:
+  - "a-anno"
+  - "annotation"
+  - "a-text"
+  - "text"
+  - "dimension"
+  - "a-dims"
+
+# Hatch layers — can be used as room boundaries (future)
+hatch_layers:
+  - "a-hatch"
+  - "hatch"
+  - "a-patt"
+  - "pattern"
+
+# Structural layers — optional, for future use
+structural_layers:
+  - "a-struct"
+  - "structure"
+  - "a-col"
+  - "column"
+  - "a-beam"
+  - "beam"
+
+# Ignore layers — explicitly excluded
+ignore_layers:
+  - "defpoints"
+  - "0"
+  - "viewport"
+  - "vport"
+  - "defpoints"
+
+# Layer role priority (higher = more important for room boundary detection)
+# Used when a layer matches multiple roles
+role_priority:
+  wall_layers: 100
+  door_layers: 80
+  window_layers: 70
+  label_layers: 60
+  hatch_layers: 50
+  structural_layers: 40
+  ceiling_layers: 10
+  furniture_layers: 5
+  annotation_layers: 0
+  ignore_layers: -100

@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dialux-ifc-bridge"
+version = "3.0.0"
+description = "DIALux IFC Bridge - Convert IFC and CAD to native DIALux evo projects"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "DIALux IFC Bridge Team", email = "team@dialux-ifc-bridge.org"}
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: CAD",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "customtkinter>=5.2.0",
+    "ezdxf>=1.2.0",
+    "ifcopenshell>=0.7.0",
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+    "shapely>=2.0",
+    "pillow>=9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "pytest-mock",
+    "black",
+    "ruff",
+    "mypy",
+]
+build = [
+    "pyinstaller>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/your-org/dialux-ifc-bridge"
+Repository = "https://github.com/your-org/dialux-ifc-bridge"
+Issues = "https://github.com/your-org/dialux-ifc-bridge/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dialux_ifc_bridge*"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["*Tests"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"

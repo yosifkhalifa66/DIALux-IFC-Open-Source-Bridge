@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "dialux-ifc-bridge-elevation",
+  "version": "3.0.0",
+  "description": "Elevation/shadow scale — soft ambient shadows with directional key light (Fluent-inspired)",
+  "elevation": {
+    "0": { "value": "none", "type": "dimension", "description": "No elevation" },
+    "1": { "value": "0 2px 8px rgba(0, 0, 0, 0.12), 0 1px 3px -2px rgba(0, 0, 0, 0.16)", "type": "dimension", "description": "Level 1 — subtle elevation (cards, dropdowns)" },
+    "1-5": { "value": "0 3px 10px rgba(0, 0, 0, 0.12), 0 3px 6px -3px rgba(0, 0, 0, 0.16)", "type": "dimension", "description": "Level 1.5 — subtle elevation with more depth" },
+    "2": { "value": "0 4px 12px rgba(0, 0, 0, 0.14), 0 6px 16px -4px rgba(0, 0, 0, 0.12)", "type": "dimension", "description": "Level 2 — cards, dialogs" },
+    "3": { "value": "0 8px 24px rgba(0, 0, 0, 0.14), 0 12px 28px -6px rgba(0, 0, 0, 0.12)", "type": "dimension", "description": "Level 3 — dialogs, popovers" },
+    "4": { "value": "0 12px 32px rgba(0, 0, 0, 0.16), 0 20px 40px -8px rgba(0, 0, 0, 0.12)", "type": "dimension", "description": "Level 4 — modals, drawers" },
+    "5": { "value": "0 20px 48px rgba(0, 0, 0, 0.18), 0 32px 64px -10px rgba(0, 0, 0, 0.14)", "type": "dimension", "description": "Level 5 — full-screen modals, drawers" },
+    "card": { "value": "0 1px 2px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.04)", "type": "dimension", "description": "Card shadow — subtle with hairline border" },
+    "cardHover": { "value": "0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06)", "type": "dimension", "description": "Card hover shadow" },
+    "taskCurrent": { "value": "0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.06)", "type": "dimension", "description": "Current task shadow" },
+    "taskSelected": { "value": "0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06)", "type": "dimension", "description": "Selected task shadow" },
+    "inner": { "value": "inset 0 1px 0 rgba(255, 255, 255, 0.04)", "type": "dimension", "description": "Inner highlight for frosted glass" }
+  }
+}

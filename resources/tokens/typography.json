@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "dialux-ifc-bridge-typography",
+  "version": "3.0.0",
+  "description": "Typography system — native platform fonts with Inter fallback, tight tracking for modern UI feel",
+  "fontFamily": {
+    "ui": { "value": "Inter, 'Segoe UI Variable', 'SF Pro', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif", "type": "fontFamily", "description": "Primary UI font stack" },
+    "mono": { "value": "ui-monospace, 'SF Mono', 'JetBrains Mono', 'Fira Code', Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace", "type": "fontFamily", "description": "Monospace font stack for code, IDs, numbers" }
+  },
+  "fontWeight": {
+    "regular": { "value": "400", "type": "fontWeight", "description": "Regular weight" },
+    "medium": { "value": "500", "type": "fontWeight", "description": "Medium weight" },
+    "semibold": { "value": "600", "type": "fontWeight", "description": "Semibold weight" },
+    "bold": { "value": "700", "type": "fontWeight", "description": "Bold weight" }
+  },
+  "typeScale": {
+    "display": { "fontSize": "28px", "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "600", "fontFamily": "ui", "type": "typography", "description": "Display text — hero, landing" },
+    "h1": { "fontSize": "22px", "lineHeight": "1.2", "letterSpacing": "-0.018em", "fontWeight": "600", "fontFamily": "ui", "type": "typography", "description": "Heading 1 — page titles" },
+    "h2": { "fontSize": "18px", "lineHeight": "1.2", "letterSpacing": "-0.01em", "fontWeight": "600", "fontFamily": "ui", "type": "typography", "description": "Heading 2 — section titles" },
+    "h3": { "fontSize": "16px", "lineHeight": "1.2", "letterSpacing": "-0.008em", "fontWeight": "600", "fontFamily": "ui", "type": "typography", "description": "Heading 3 — subsection titles" },
+    "h4": { "fontSize": "14px", "lineHeight": "1.2", "letterSpacing": "-0.005em", "fontWeight": "600", "fontFamily": "ui", "type": "typography", "description": "Heading 4 — card titles" },
+    "bodyLg": { "fontSize": "16px", "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "ui", "type": "typography", "description": "Large body text" },
+    "body": { "fontSize": "14px", "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "ui", "type": "typography", "description": "Base body text" },
+    "bodySm": { "fontSize": "12px", "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "ui", "type": "typography", "description": "Small body text" },
+    "caption": { "fontSize": "11px", "lineHeight": "1.5", "letterSpacing": "0.01em", "fontWeight": "400", "fontFamily": "ui", "type": "typography", "description": "Caption text" },
+    "overline": { "fontSize": "10px", "lineHeight": "1.5", "letterSpacing": "0.05em", "fontWeight": "500", "fontFamily": "ui", "textTransform": "uppercase", "type": "typography", "description": "Overline text — labels, categories" },
+    "monoLg": { "fontSize": "14px", "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "mono", "type": "typography", "description": "Large monospace — code blocks" },
+    "mono": { "fontSize": "12px", "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "mono", "type": "typography", "description": "Base monospace — IDs, numbers" },
+    "monoSm": { "fontSize": "11px", "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400", "fontFamily": "mono", "type": "typography", "description": "Small monospace — inline code" }
+  }
+}

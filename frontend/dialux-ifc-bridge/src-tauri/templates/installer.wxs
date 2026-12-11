@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" 
+           Name="DIALux IFC Bridge" 
+           Language="1033" 
+           Version="3.0.0" 
+           Manufacturer="Yosif Khalifa" 
+           UpgradeCode="PUT-YOUR-UPGRADE-CODE-HERE">
+    
+    <Package InstallerVersion="500" 
+             Compressed="yes" 
+             InstallScope="perMachine" 
+             Description="DIALux IFC Bridge - Convert IFC and CAD to native DIALux evo projects" 
+             Comments="Professional engineering tool for lighting design workflows" 
+             Keywords="DIALux,IFC,CAD,BIM,Lighting,Engineering" 
+             ReadOnly="yes" 
+             Platform="x64" />
+    
+    <MajorUpgrade DowngradeErrorMessage="A newer version of DIALux IFC Bridge is already installed." 
+                  Schedule="afterInstallInitialize" />
+    
+    <MediaTemplate EmbedCab="yes" />
+    
+    <Feature Id="MainApplication" Title="DIALux IFC Bridge" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentGroupRef Id="NativeComponents" />
+      <ComponentRef Id="ApplicationShortcut" />
+      <ComponentRef Id="UninstallShortcut" />
+    </Feature>
+    
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    
+    <UIRef Id="WixUI_InstallDir" />
+    
+    <Icon Id="icon.ico" SourceFile="..\icons\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="icon.ico" />
+    
+    <Binary Id="BannerBitmap" SourceFile="templates/banner.bmp" />
+    <Binary Id="DialogBitmap" SourceFile="templates/dialog.bmp" />
+    
+    <UI>
+      <TextStyle Id="TitleFont" FaceName="Inter" Size="12" Bold="yes" />
+      <TextStyle Id="BodyFont" FaceName="Inter" Size="9" />
+    </UI>
+    
+  </Product>
+  
+  <Fragment>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="DIALux IFC Bridge" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="DIALux IFC Bridge" />
+      </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
+    </Directory>
+  </Fragment>
+  
+  <Fragment>
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExecutable" Guid="PUT-GUID-HERE">
+        <File Id="MainExe" Source="..\..\target\release\dialux-ifc-bridge.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="PythonBackend" Guid="PUT-GUID-HERE">
+        <File Id="PythonBridge" Source="python_bridge.py" KeyPath="yes" />
+        <File Id="AppPy" Source="..\..\src\dialux_ifc_bridge\app.py" />
+        <File Id="Requirements" Source="..\..\requirements.txt" />
+      </Component>
+      <Component Id="Resources" Guid="PUT-GUID-HERE">
+        <File Id="BridgeIco" Source="..\..\resources\bridge.ico" />
+        <File Id="LogoSvg" Source="..\..\resources\tokens\logo.svg" />
+      </Component>
+    </ComponentGroup>
+    
+    <ComponentGroup Id="NativeComponents" Directory="INSTALLFOLDER">
+      <Component Id="NativeHost" Guid="PUT-GUID-HERE">
+        <File Id="NativeHostExe" Source="..\..\native\DialuxIfcNativeHost.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="NativeDependencies" Guid="PUT-GUID-HERE">
+        <File Id="DotNetRuntime" Source="..\..\native\*.dll" />
+      </Component>
+    </ComponentGroup>
+    
+    <Component Id="ApplicationShortcut" Directory="ApplicationProgramsFolder">
+      <Shortcut Id="ApplicationStartMenuShortcut"
+                Name="DIALux IFC Bridge"
+                Description="Convert IFC and CAD to native DIALux evo projects"
+                Target="[INSTALLFOLDER]dialux-ifc-bridge.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="icon.ico"
+                IconIndex="0" />
+      <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\DIALuxIFCBridge" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    
+    <Component Id="UninstallShortcut" Directory="ApplicationProgramsFolder">
+      <Shortcut Id="UninstallShortcut"
+                Name="Uninstall DIALux IFC Bridge"
+                Description="Uninstall DIALux IFC Bridge"
+                Target="[SystemFolder]msiexec.exe"
+                Arguments="/x [ProductCode]"
+                Description="Uninstall DIALux IFC Bridge" />
+    </Component>
+  </Fragment>
+</Wix>

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "dialux-ifc-bridge-breakpoints",
+  "version": "3.0.0",
+  "description": "Responsive breakpoints for adaptive layouts",
+  "breakpoint": {
+    "xxxS": { "value": "398px", "type": "dimension", "description": "Extra extra small — mobile portrait" },
+    "xxS": { "value": "440px", "type": "dimension", "description": "Extra small — mobile landscape" },
+    "xS": { "value": "600px", "type": "dimension", "description": "Small — tablet portrait" },
+    "sm": { "value": "960px", "type": "dimension", "description": "Small — tablet landscape" },
+    "md": { "value": "1280px", "type": "dimension", "description": "Medium — desktop" },
+    "lg": { "value": "1920px", "type": "dimension", "description": "Large — wide desktop" },
+    "xl": { "value": "2000px", "type": "dimension", "description": "Extra large — ultra-wide" }
+  }
+}

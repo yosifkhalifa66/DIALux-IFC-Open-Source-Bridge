@@ -1,0 +1,376 @@
+{
+  "version": "3.0.0",
+  "manifest_version": "1.0",
+  "created": "2026-12-11",
+  "old_folder": "D:\\AI Projects for Git\\DIALux-IFC-Bridge-v3.0-archive",
+  "target_folder": "D:\\AI Projects for Git\\DIALux-IFC-Bridge-v3.0",
+  "note": "Archive renamed to v3.0-archive; clean tree created at target",
+  "files": [
+    {
+      "category": "meta",
+      "source": "VERSION",
+      "dest": "VERSION",
+      "sha256": "c9163ff21f1f2b0390dc48bdda47179718f772f507a7cebceca59ce1a7129029",
+      "reason": "Single source of truth for version (3.0.0)"
+    },
+    {
+      "category": "meta",
+      "source": "README.md",
+      "dest": "README.md",
+      "sha256": "9337be1d97d892c50d5d6cf77762189172ec4034ff7f2a0d555a1db5fb28c749",
+      "reason": "Project readme with v3.0 features"
+    },
+    {
+      "category": "meta",
+      "source": "LICENSE",
+      "dest": "LICENSE",
+      "sha256": "711b317fe4159335d201dccfa8ae8b86a15aecc63733dcbe2322e3926c52c586",
+      "reason": "MIT license"
+    },
+    {
+      "category": "meta",
+      "source": "CHANGELOG.md",
+      "dest": "CHANGELOG.md",
+      "sha256": "b0a289e37cf1a38ecebdee9a0e85a20439292d8c7e26727d235d320a92bd9958",
+      "reason": "Changelog with v3.0.0 section"
+    },
+    {
+      "category": "meta",
+      "source": "pyproject.toml",
+      "dest": "pyproject.toml",
+      "sha256": "b0f4b49c2ef5126acf22f081923e26b4bbf734dc97cf63ef391aac0902149e87",
+      "reason": "Package config, pinned dependencies"
+    },
+    {
+      "category": "meta",
+      "source": "requirements.txt",
+      "dest": "requirements.txt",
+      "sha256": "26d5a11691b8be18ebf717b5b46bc455501e880e8165992ba75f788419e59ee2",
+      "reason": "Runtime dependencies"
+    },
+    {
+      "category": "meta",
+      "source": "requirements-build.txt",
+      "dest": "requirements-build.txt",
+      "sha256": "b0aa97435fc859bdfe6f3e361a27a00881e27b0d010aec75c05faedb19c1b205",
+      "reason": "Build dependencies (pyinstaller)"
+    },
+    {
+      "category": "meta",
+      "source": "run_ui.py",
+      "dest": "run_ui.py",
+      "sha256": "8e9d43ab27b31379b1a581cb9f38c11a6a0d4141533dba80804f2201cb9f4d67",
+      "reason": "UI entry point"
+    },
+    {
+      "category": "launcher",
+      "source": "run.bat",
+      "dest": "run.bat",
+      "sha256": "cb6bdc0823d89cf373e136e2f5e0b95c9b2f982939a28118553fe68233213b8d",
+      "reason": "Windows launcher — INCLUDE-MODIFIED: fix entry point from 'py -3 main.py' to 'python run_ui.py'",
+      "modifications": [
+        "Change 'py -3 main.py' to 'python run_ui.py'",
+        "Add venv activation logic",
+        "Handle spaces in path correctly"
+      ]
+    },
+    {
+      "category": "config",
+      "source": ".gitignore",
+      "dest": ".gitignore",
+      "sha256": "ac0c36491efd1c8dcb15d727585edfe9b9a7f6fdcddb7915bbd1e90fc6dd869e",
+      "reason": "Git ignore — INCLUDE-MODIFIED: regenerate for clean tree",
+      "modifications": [
+        "Ignore build/, dist/, release/, __pycache__/, .pytest_cache/, .venv/, *.pyc, .env, *.log, *.pdb",
+        "Ignore native/bin/, native/obj/",
+        "Ignore data/ (test fixtures)"
+      ]
+    }
+  ],
+  "directories": {
+    "src/dialux_ifc_bridge": {
+      "category": "source",
+      "source": "src/dialux_ifc_bridge",
+      "dest": "src/dialux_ifc_bridge",
+      "reason": "Core package — IFC, CAD, SIM, adapters, exporters",
+      "files": [
+        "__init__.py",
+        "app.py",
+        "architecture_inventory.py",
+        "cad_layer_profile.py",
+        "coordinate_transform.py",
+        "dialux_bridge.py",
+        "dwg_importer.py",
+        "dxf_exporter.py",
+        "ifc_parser.py",
+        "lighting_csv_exporter.py",
+        "native_exporter.py",
+        "native_exporter_v2.py",
+        "obj_exporter.py",
+        "results_writeback.py",
+        "stf_exporter.py",
+        "uld_exporter.py",
+        "cad/__init__.py",
+        "cad/detection_improvements.py",
+        "cad/edit_ops.py",
+        "sim/__init__.py",
+        "sim/coordinates.py",
+        "sim/en12464.py",
+        "sim/entities.py",
+        "sim/guid.py",
+        "sim/material_map.py",
+        "sim/model.py",
+        "adapters/__init__.py",
+        "adapters/dialux_native.py",
+        "adapters/verify_version.py",
+        "utils/__init__.py",
+        "utils/utils.py"
+      ]
+    },
+    "ui": {
+      "category": "ui",
+      "source": "ui",
+      "dest": "ui",
+      "reason": "Rebuilt UI (Direction A: Blueprint & Darkroom) — components, services, utils, views, tokens",
+      "files": [
+        "__init__.py",
+        "main.py",
+        "theme.py",
+        "components/__init__.py",
+        "components/badge.py",
+        "components/button.py",
+        "components/canvas.py",
+        "components/card.py",
+        "components/dropdown.py",
+        "components/input.py",
+        "components/progress.py",
+        "components/table.py",
+        "components/toast.py",
+        "components/tree.py",
+        "services/__init__.py",
+        "services/environment_service.py",
+        "tokens/loader.py",
+        "tokens/schema.py",
+        "utils/__init__.py",
+        "utils/icons.py",
+        "utils/logger.py",
+        "utils/platform.py",
+        "views/__init__.py",
+        "views/cad_guided_flow.py",
+        "views/cad_heights_panel.py",
+        "views/cad_import_settings.py",
+        "views/cad_review_step.py",
+        "views/cad_source_selector.py",
+        "views/shell.py"
+      ]
+    },
+    "ui_tokens": {
+      "category": "resources",
+      "source": "ui/tokens",
+      "dest": "resources/tokens",
+      "reason": "Design tokens (moved from ui/tokens to resources/tokens)",
+      "files": [
+        "loader.py",
+        "schema.py"
+      ]
+    },
+    "config": {
+      "category": "config",
+      "source": "config",
+      "dest": "config",
+      "reason": "Default profiles, compatibility matrix, room types, materials",
+      "files": [
+        "cad_layer_profiles/default.yaml",
+        "dialux_compat.yaml",
+        "en12464_rooms.yaml",
+        "material_map.yaml"
+      ]
+    },
+    "tests": {
+      "category": "tests",
+      "source": "tests",
+      "dest": "tests",
+      "reason": "103 tests passing (unit, integration, phase4, sim)",
+      "files": [
+        "__init__.py",
+        "test_core.py",
+        "test_lighting_parity.py",
+        "test_phase4_verification.py",
+        "test_sim.py"
+      ]
+    },
+    "docs": {
+      "category": "docs",
+      "source": "docs",
+      "dest": "docs",
+      "reason": "Documentation — reorganized per new structure",
+      "files": [
+        "releases/MIGRATION_2.6_to_3.0.md",
+        "troubleshooting.md",
+        "known_limitations.md",
+        "lighting_parity_test_set.md",
+        "lighting_parity_workflow.md",
+        "native_objects_spec.md"
+      ],
+      "excluded_from_old": [
+        "bim/",
+        "cad/",
+        "PRIVATE_API_RISK.md",
+        "ui/",
+        "release/00_baseline.md",
+        "release/01_audit_and_plan.md",
+        "releases/RELEASE_NOTES_2.5.0.md",
+        "releases/RELEASE_NOTES_2.6.0.md"
+      ]
+    },
+    "scripts": {
+      "category": "scripts",
+      "source": "scripts",
+      "dest": "scripts",
+      "reason": "Build, eval, tree creation scripts",
+      "files": [
+        "build.py",
+        "cad_eval.py",
+        "create_v3_tree.py",
+        "lighting_parity_compare.py"
+      ]
+    },
+    "installer": {
+      "category": "installer",
+      "source": "installer",
+      "dest": "installer",
+      "reason": "Inno Setup script",
+      "files": [
+        "DialuxIFCBridge.iss"
+      ]
+    },
+    "native": {
+      "category": "native",
+      "source": "native",
+      "dest": "native",
+      "reason": ".NET adapter source only (exclude bin/, obj/)",
+      "files": [
+        "DialuxIfcNativeHost.csproj",
+        "Program.cs",
+        "DesktopPersistence.cs"
+      ],
+      "excluded": [
+        "bin/",
+        "obj/"
+      ]
+    },
+    "resources": {
+      "category": "resources",
+      "source": "src/assets",
+      "dest": "resources",
+      "reason": "App icon",
+      "files": [
+        "bridge.ico"
+      ]
+    }
+  },
+  "exclusions": {
+    "generated_outputs": [
+      "dist/",
+      "build/",
+      "release/",
+      "native/bin/",
+      "native/obj/"
+    ],
+    "caches": [
+      ".pytest_cache/",
+      "__pycache__/",
+      ".git/objects/"
+    ],
+    "git_history": [
+      ".git/"
+    ],
+    "proprietary_fixtures": [
+      "data/cad_drawings/arch_drawing.dxf",
+      "data/cad_drawings/police_station.dxf"
+    ],
+    "old_experimental": [
+      "archive/",
+      "experiments/",
+      "ErrorReports/"
+    ],
+    "duplicate_docs": [
+      "DIALux_IFC_Bridge_2.6_Troubleshooting_Guide.docx"
+    ],
+    "generated_checksums": [
+      "SHA256SUMS.txt"
+    ],
+    "internal_analysis": [
+      "test_corpus_findings.md",
+      "docs/PRIVATE_API_RISK.md"
+    ],
+    "old_entry_point": [
+      "main.py"
+    ],
+    "unused_configs": [
+      "schemas/"
+    ],
+    "dev_scratch_scripts": [
+      "inventory_script.py",
+      "analyze_inventory.py",
+      "analyze_detail.py",
+      "analyze_src.py",
+      "scan_proprietary.py",
+      "scan_sensitive.py",
+      "git_history_scan.py",
+      "check_archive.py",
+      "find_*.py",
+      "fix_imports.py",
+      "test_improved.py",
+      "create_icon.py",
+      "commit_msg.txt"
+    ]
+  },
+  "decisions_needed": [
+    {
+      "id": "git_history",
+      "question": "Git history strategy for new tree?",
+      "options": [
+        "A) Fresh git init + single commit (clean, no sensitive data risk)",
+        "B) Filtered clone (preserves history for included paths only)"
+      ],
+      "recommendation": "A"
+    },
+    {
+      "id": "github_push",
+      "question": "How to replace GitHub repo content?",
+      "options": [
+        "A) New branch v3.0-clean, force-push to main after approval",
+        "B) New repo, archive old"
+      ],
+      "recommendation": "A"
+    },
+    {
+      "id": "test_fixtures",
+      "question": "Proprietary CAD test fixtures handling?",
+      "options": [
+        "A) Keep in data/ but .gitignore and document external download",
+        "B) Remove entirely, reference via CAD_TEST_DATA_DIR env var"
+      ],
+      "recommendation": "B"
+    },
+    {
+      "id": "docs_reorg",
+      "question": "Reorganize docs/ per new structure (user-guide, developer-guide, architecture, compatibility)?",
+      "options": [
+        "A) Keep existing docs as-is",
+        "B) Reorganize: create user-guide.md, developer-guide.md, architecture.md, compatibility.md from existing content"
+      ],
+      "recommendation": "B"
+    },
+    {
+      "id": "sensitive_history",
+      "question": "Run BFG/Reacher to clean git history before fresh init?",
+      "options": [
+        "A) Yes, scan and clean history for proprietary files/secrets",
+        "B) No, accept fresh init without history scan"
+      ],
+      "recommendation": "A"
+    }
+  ]
+}
